@@ -41,8 +41,8 @@ local function save(enabled)
   ahead = math.max(3, math.min(60, math.floor(ahead)))
   local f = open(path(), "w")
   if not f then
-    status:set_text("Cannot write settings. Run install.py first.")
-    return
+    status:set_text("Cannot save the settings. Run the installer again.")
+    return false
   end
   f:write("enabled=" .. enabled .. "\n"
     .. "model=" .. MODELS[model_dd:get_value()] .. "\n"
@@ -51,9 +51,12 @@ local function save(enabled)
     .. "lookahead=" .. ahead .. "\n")
   f:close()
   status:set_text(enabled == "1" and "Subtitles are ON" or "Subtitles are OFF")
+  return true
 end
 
-local function turn_on() save("1") end
+local function turn_on()
+  if save("1") then vlc.deactivate() end  -- closes the panel
+end
 local function turn_off() save("0") end
 
 -- VLC dropdowns select whichever entry was added first.

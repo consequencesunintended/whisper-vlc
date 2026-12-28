@@ -135,6 +135,9 @@ class AudioReader:
         self.box.close()
 
 
+loading = None  # the LoadStatus while a model is being fetched
+
+
 class LoadStatus:
     """Shows on the video how far the model has got, once a second, until closed."""
 
@@ -150,6 +153,7 @@ class LoadStatus:
         self.thread = threading.Thread(target=self.loop, daemon=True)
 
     def __enter__(self):
+        global loading
         import faster_whisper.utils
         from tqdm import tqdm
         bars = self.bars
@@ -164,12 +168,19 @@ class LoadStatus:
 
         faster_whisper.utils.disabled_tqdm = Bar
         self.thread.start()
+        loading = self
         return self
 
     def __exit__(self, *_):
+        global loading
+        loading = None
         self.stop.set()
         self.thread.join()
         emit(f"M\t{self.session}\t")
+
+    def downloading(self):
+        """Whether data is still coming in."""
+        return bool(self.best) and time.monotonic() - self.moved < 60
 
     def text(self):
         # Bytes received and bytes written are counted apart; show the leader.
@@ -200,9 +211,22 @@ class LoadStatus:
             self.show()
 
 
+def remove_leftovers():
+    """Interrupted downloads cannot be resumed, only waste space. Recent ones
+    are left alone in case another program is busy with them."""
+    from huggingface_hub.constants import HF_HUB_CACHE
+    for f in Path(HF_HUB_CACHE).glob("models--*--faster-whisper-*/blobs/*.incomplete"):
+        try:
+            if time.time() - f.stat().st_mtime > 3600:
+                f.unlink()
+        except OSError:
+            pass
+
+
 def load_model(name):
     import ctranslate2
     from faster_whisper import WhisperModel
+    remove_leftovers()
     if ctranslate2.get_cuda_device_count():
         try:
             model = WhisperModel(name, device="cuda", compute_type="auto")
@@ -275,7 +299,9 @@ def heartbeat():
         s = read_state()
         if s and s["beat"] != beat:
             beat, changed = s["beat"], time.monotonic()
-        if time.monotonic() - changed > IDLE_EXIT:
+        # Closing VLC halfway through a download would waste it: finish first.
+        fetching = loading
+        if time.monotonic() - changed > IDLE_EXIT and not (fetching and fetching.downloading()):
             log.info("VLC is gone, exiting")
             os._exit(0)
         n += 1

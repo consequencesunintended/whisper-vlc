@@ -2,7 +2,7 @@ name: Build installers
 on:
   push:
     branches: [main]
-    tags: ["v*"]
+    tags: ["v*", "[0-9]*"]
   pull_request:
   workflow_dispatch:
 
@@ -108,7 +108,7 @@ jobs:
       # Each installer is published once its own tests pass, so a long wait for
       # one kind of machine does not hold up the others.
       - name: Publish to the release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

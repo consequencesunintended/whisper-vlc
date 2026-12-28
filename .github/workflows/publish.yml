@@ -1,0 +1,39 @@
+# Adds the installers from an earlier "Build installers" run to a release.
+# Only builds whose own tests passed are used; run it again to add later ones.
+name: Publish installers
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Number of the build run (the last part of its address)
+        required: true
+      tag:
+        description: Tag of an existing release
+        required: true
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs" --jq '.jobs[] | select(.conclusion == "success") | .name')
+          echo "$passed"
+          for label in Windows Intel AppleSilicon; do
+            if grep -q ", $label[,)]" <<< "$passed"; then
+              gh run download "$RUN" --name "installer-$label" --dir installers
+            fi
+          done
+          ls -l installers
+          if [ -z "$(gh release view "$TAG" --json body --jq .body)" ]; then
+            gh release edit "$TAG" --notes-file packaging/release-notes.md
+          fi
+          gh release upload "$TAG" installers/* --clobber

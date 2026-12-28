@@ -5,7 +5,7 @@ on:
     inputs:
       os: { type: string, required: true }
       label: { type: string, required: true }
-      max_macos: { type: number, required: false }
+      max_macos: { type: number, required: true } # 0 on Windows
 
 permissions: {}
 

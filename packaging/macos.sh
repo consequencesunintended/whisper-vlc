@@ -26,6 +26,21 @@ chmod +x build/scripts/postinstall
 pkgbuild --root dist/whisper-subs --install-location "/Library/Application Support/WhisperSubtitles" \
   --identifier io.github.consequencesunintended.whisper-vlc --version "$version" \
   --scripts build/scripts build/component.pkg
+
+# The uninstaller, a small app for the Applications folder.
+app="build/apps/Uninstall Whisper Subtitles.app"
+rm -rf build/apps && mkdir -p build/apps
+osacompile -o "$app" packaging/uninstaller/main.applescript
+cp packaging/uninstaller/remove.sh "$app/Contents/Resources/"
+plutil -replace CFBundleIdentifier -string io.github.consequencesunintended.whisper-vlc.uninstaller "$app/Contents/Info.plist"
+plutil -replace CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"
+codesign --force --sign - "$app"
+# Otherwise macOS may install it over a copy it finds elsewhere on the disk.
+pkgbuild --analyze --root build/apps build/apps.plist
+plutil -replace 0.BundleIsRelocatable -bool NO build/apps.plist
+pkgbuild --root build/apps --component-plist build/apps.plist --install-location /Applications \
+  --identifier io.github.consequencesunintended.whisper-vlc.uninstaller --version "$version" build/uninstaller.pkg
+
 cat > build/distribution.xml <<X
 <?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="2">
@@ -35,11 +50,12 @@ cat > build/distribution.xml <<X
   <domains enable_localSystem="true"/>
   <conclusion file="done.txt" mime-type="text/plain"/>
   <choices-outline><line choice="main"/></choices-outline>
-  <choice id="main" title="Whisper Subtitles"><pkg-ref id="io.github.consequencesunintended.whisper-vlc"/></choice>
+  <choice id="main" title="Whisper Subtitles"><pkg-ref id="io.github.consequencesunintended.whisper-vlc"/><pkg-ref id="io.github.consequencesunintended.whisper-vlc.uninstaller"/></choice>
   <pkg-ref id="io.github.consequencesunintended.whisper-vlc" version="$version">component.pkg</pkg-ref>
+  <pkg-ref id="io.github.consequencesunintended.whisper-vlc.uninstaller" version="$version">uninstaller.pkg</pkg-ref>
 </installer-gui-script>
 X
 mkdir -p build/resources
-echo "Restart VLC and play a video. Settings are in the menu VLC > Extensions > Whisper Subtitles. The first video downloads the Whisper model, which can take a few minutes." > build/resources/done.txt
+echo "Restart VLC and play a video. Settings are in the menu VLC > Extensions > Whisper Subtitles. The first video downloads the Whisper model, which can take a few minutes. To remove it later, open Uninstall Whisper Subtitles in your Applications folder." > build/resources/done.txt
 productbuild --distribution build/distribution.xml --package-path build --resources build/resources \
   "dist/WhisperSubtitles-macOS-$label.pkg"

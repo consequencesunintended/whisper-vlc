@@ -39,13 +39,7 @@ python3 install.py
 ### Uninstall
 
 - **Windows**: Settings > Apps > Whisper Subtitles for VLC.
-- **macOS**: run these in Terminal:
-
-  ```bash
-  "/Library/Application Support/WhisperSubtitles/whisper-subs" --uninstall
-  sudo rm -rf "/Library/Application Support/WhisperSubtitles"
-  ```
-
+- **macOS**: open **Uninstall Whisper Subtitles** in your Applications folder.
 - **From source**: `python3 install.py --uninstall`
 
 ## Settings

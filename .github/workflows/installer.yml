@@ -87,13 +87,6 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then vlc="C:/Program Files/VideoLAN/VLC/vlc.exe"
           else vlc=/Applications/VLC.app/Contents/MacOS/VLC; fi
           PYTHONUTF8=1 python tests/e2e.py "$vlc"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
-        with:
-          name: test-output-${{ inputs.label }}
-          path: e2e
-          if-no-files-found: ignore
-
       - name: Uninstall (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -105,11 +98,44 @@ jobs:
       - name: Uninstall (macOS)
         if: runner.os == 'macOS'
         run: |
-          "/Library/Application Support/WhisperSubtitles/whisper-subs" --uninstall
-          test ! -e "$HOME/Library/Application Support/org.videolan.vlc/whisper_subs"
+          app="/Applications/Uninstall Whisper Subtitles.app"
+          codesign --verify --strict "$app"
+          # Nobody can click its questions here: check that it opens and asks,
+          # then run the same steps it would.
+          open "$app"; sleep 8
+          screencapture -x e2e/uninstaller.png || true
+          pid=$(pgrep -f "Uninstall Whisper Subtitles.app/Contents/MacOS")
+          # The app finds its own process number like this.
+          osascript -e 'do shell script "echo $PPID"' > ppid.txt & wait $!; test "$(cat ppid.txt)" = $!
+          cp "$app/Contents/Resources/remove.sh" "$RUNNER_TEMP/"
+          bash "$RUNNER_TEMP/remove.sh" user models
+          sudo bash "$RUNNER_TEMP/remove.sh" system "$pid"
+          test -e "$app" # still open
+          kill "$pid"; sleep 4
+          set -x
+          test ! -e "$app"
+          test ! -e "/Library/Application Support/WhisperSubtitles"
+          vlc="$HOME/Library/Application Support/org.videolan.vlc"
+          test ! -e "$vlc/whisper_subs"
+          test ! -e "$vlc/lua/extensions/whisper_subs.lua"
+          test ! -e "$vlc/lua/intf/whisper_subs_loop.lua"
+          # (bash does not stop at a failing "! command", hence the function)
+          none() { if "$@"; then echo "left behind"; exit 1; fi; }
+          none grep -E '^(lua-intf|extraintf)=.*(whisper|luaintf)' "$HOME/Library/Preferences/org.videolan.vlc/vlcrc"
+          none ls -d ~/.cache/huggingface/hub/models--Systran--*
+          none grep whisper-vlc <(pkgutil --pkgs)
+          none pgrep -x whisper-subs
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: test-output-${{ inputs.label }}
+          path: e2e
+          if-no-files-found: ignore
 
   publish:
     if: startsWith(github.ref, 'refs/tags/')
+    timeout-minutes: 10
     needs: build
     runs-on: ubuntu-latest
     permissions:

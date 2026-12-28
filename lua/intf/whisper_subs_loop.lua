@@ -186,5 +186,9 @@ while not (vlc.misc.should_die and vlc.misc.should_die()) do
   local ok, err = pcall(step)
   if not ok then vlc.msg.warn("whisper_subs: " .. tostring(err)) end
   -- VLC interrupts the wait when it quits.
-  if not pcall(vlc.misc.mwait, vlc.misc.mdate() + TICK) then break end
+  local waited, why = pcall(vlc.misc.mwait, vlc.misc.mdate() + TICK)
+  if not waited then
+    vlc.msg.dbg("whisper_subs loop ended (" .. tostring(why) .. ")")
+    break
+  end
 end

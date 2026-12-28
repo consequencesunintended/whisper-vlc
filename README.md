@@ -14,7 +14,7 @@ and open it:
 | --- | --- |
 | Windows (64-bit) | `WhisperSubtitles-Windows-x64.exe` |
 | Mac with Apple silicon (M1 or later) | `WhisperSubtitles-macOS-AppleSilicon.pkg` |
-| Mac with an Intel processor | `WhisperSubtitles-macOS-Intel.pkg` |
+| Mac with an Intel processor (macOS 12 or later) | `WhisperSubtitles-macOS-Intel.pkg` |
 
 The installers are not code-signed, so your system will warn you the first time:
 
@@ -23,7 +23,7 @@ The installers are not code-signed, so your system will warn you the first time:
   down and choose **Open Anyway**.
 
 Then open VLC and play something. The first time, Whisper downloads its model (about
-480 MB for `small`); after that it works offline.
+480 MB for `small`, 145 MB for `base`); after that it works offline.
 
 ### Linux, or from source
 
@@ -51,6 +51,8 @@ python3 install.py
 
 - **Model**: `tiny`, `base`, `small` (default), `medium`, `large-v3`. Bigger is
   more accurate and slower. An NVIDIA GPU is used if its CUDA libraries work.
+  Intel Macs start with `base`, a lighter model that is quicker but noticeably rougher.
+  If yours keeps up, try `small`. Avoid `tiny` for translation unless nothing else keeps up.
 - **Task**: `translate` gives English. `transcribe` keeps the spoken language.
 - **Spoken language**: `auto`, or a code such as `ja`, `es`, `fr`. Setting it is
   more reliable than `auto`.

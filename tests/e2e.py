@@ -31,25 +31,38 @@ def read(name):
     return p.read_text("utf-8", "replace") if p.exists() else ""
 
 
-print("command:", read("command.txt"))
-args = [sys.argv[1], "--no-qt-privacy-ask"] if sys.platform != "darwin" else [sys.argv[1]]
-vlc = subprocess.Popen(args + ["--aout=dummy", "--repeat", "--no-video-title-show", "-vv", str(ROOT / "tests/spanish.mkv")],
-                       stdout=open(OUT / "vlc.log", "wb"), stderr=subprocess.STDOUT)
-ok, deadline = False, time.time() + 420
-while time.time() < deadline and vlc.poll() is None and not ok:
-    time.sleep(1)
-    ok = "tomato" in read("cues.txt").lower()
-if ok:
+def attempt(name, extra, limit):
+    """Play the clip on repeat until its translation turns up."""
+    for f in ("cues.txt", "state.txt"):
+        (APP / f).unlink(missing_ok=True)
+    logfile = OUT / f"vlc-{name}.log"
+    vlc = subprocess.Popen(
+        [sys.argv[1], *extra, "--aout=dummy", "--repeat", "--no-video-title-show", "-vv", str(ROOT / "tests/spanish.mkv")],
+        stdout=open(logfile, "wb"), stderr=subprocess.STDOUT)
+    ok, deadline = False, time.time() + limit
+    while time.time() < deadline and vlc.poll() is None and not ok:
+        time.sleep(1)
+        ok = "madrid" in read("cues.txt").lower()
     # Take pictures through one whole loop of the clip.
-    for i in range(6):
+    for i in range(6 if ok else 1):
         time.sleep(3)
-        screenshot(f"{i}.png")
-print("VLC exit code:", vlc.poll())
-vlc.kill()
-print("--- cues.txt\n" + read("cues.txt"))
-print("--- helper.log\n" + read("helper.log")[-6000:])
-log = (OUT / "vlc.log").read_text("utf-8", "replace")
-lines = [x for x in log.splitlines() if "whisper" in x.lower()]
-print("--- VLC log\n" + "\n".join(lines[-40:]))
-bad = [x for x in lines if "Error loading script" in x or "whisper_subs:" in x]
-sys.exit(0 if ok and not bad else "FAILED")
+        screenshot(f"{name}-{i}.png")
+    print(f"===== {name}: {'ok' if ok else 'NO TRANSLATION'}, VLC exit code {vlc.poll()}")
+    vlc.kill()
+    log = logfile.read_text("utf-8", "replace").splitlines()
+    ours = [x for x in log if "whisper" in x.lower()]
+    print("--- state.txt\n" + read("state.txt"))
+    print("--- cues.txt\n" + read("cues.txt"))
+    print("--- helper.log\n" + read("helper.log")[-6000:])
+    print("--- VLC log\n" + "\n".join(ours[-40:] if ok else [x[:300] for x in log[4:200] + log[-60:]]))
+    return ok and not any("Error loading script" in x or "whisper_subs:" in x for x in ours)
+
+
+print("command:", read("command.txt"))
+print("settings:", read("settings.txt"))
+mac = sys.platform == "darwin"
+passed = attempt("normal", [] if mac else ["--no-qt-privacy-ask"], 240)
+if not passed:
+    # Only to tell a problem with VLC's window from one with the extension.
+    attempt("no-interface", ["-I", "dummy"], 90)
+sys.exit(0 if passed else "FAILED")

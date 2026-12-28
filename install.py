@@ -5,6 +5,7 @@
     python install.py --uninstall  remove
 """
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -92,7 +93,9 @@ def register(*command):
     (APP / "command.txt").write_text("\n".join(map(portable, command)) + "\n", "utf-8")
     settings = APP / "settings.txt"
     if not settings.exists():
-        settings.write_text("enabled=1\nmodel=small\ntask=translate\nlanguage=auto\nlookahead=5\n")
+        # Intel Macs are 2020 or older, and "small" is too slow for many of them.
+        old_mac = sys.platform == "darwin" and platform.machine() == "x86_64"
+        settings.write_text(f"enabled=1\nmodel={'base' if old_mac else 'small'}\ntask=translate\nlanguage=auto\nlookahead=5\n")
 
 
 def install():

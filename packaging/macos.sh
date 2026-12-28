@@ -1,10 +1,20 @@
 #!/bin/bash
 # Turns dist/whisper-subs/ into dist/WhisperSubtitles-macOS-<label>.pkg
-# Usage: macos.sh <version> <label>
+# Usage: macos.sh <version> <label> <newest macOS it may require>
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=$1 label=$2 arch=$(uname -m)
+version=$1 label=$2 allowed=$3 arch=$(uname -m)
 mkdir -p build/scripts
+
+# The oldest macOS that every bundled library supports.
+needs=$(find dist/whisper-subs -type f \( -name '*.so' -o -name '*.dylib' -o -name Python -o -name whisper-subs \) -print0 |
+  while IFS= read -r -d '' f; do
+    v=$(otool -arch "$arch" -l "$f" | awk '/LC_BUILD_VERSION/{b=1} /LC_VERSION_MIN_MACOSX/{m=1} b&&$1=="minos"{print $2; exit} m&&$1=="version"{print $2; exit}')
+    echo "${v:-0} $f"
+  done | sort -t. -k1,1n -k2,2n | tee build/minos.txt | tail -1 | cut -d' ' -f1)
+tail -5 build/minos.txt
+echo "Needs macOS $needs"
+if [ "${needs%%.*}" -gt "$allowed" ]; then echo "Must run on macOS $allowed"; exit 1; fi
 cat > build/scripts/postinstall <<'P'
 #!/bin/bash
 # Runs as root; VLC's folders belong to whoever is logged in.
@@ -21,6 +31,7 @@ cat > build/distribution.xml <<X
 <installer-gui-script minSpecVersion="2">
   <title>Whisper Subtitles for VLC</title>
   <options customize="never" require-scripts="false" hostArchitectures="$arch"/>
+  <allowed-os-versions><os-version min="$needs"/></allowed-os-versions>
   <domains enable_localSystem="true"/>
   <conclusion file="done.txt" mime-type="text/plain"/>
   <choices-outline><line choice="main"/></choices-outline>
@@ -29,6 +40,6 @@ cat > build/distribution.xml <<X
 </installer-gui-script>
 X
 mkdir -p build/resources
-echo "Restart VLC and play a video. Settings are in the menu VLC > Extensions > Whisper Subtitles. The first video downloads the Whisper model (about 480 MB)." > build/resources/done.txt
+echo "Restart VLC and play a video. Settings are in the menu VLC > Extensions > Whisper Subtitles. The first video downloads the Whisper model, which can take a few minutes." > build/resources/done.txt
 productbuild --distribution build/distribution.xml --package-path build --resources build/resources \
   "dist/WhisperSubtitles-macOS-$label.pkg"

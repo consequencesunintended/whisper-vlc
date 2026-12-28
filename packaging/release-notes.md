@@ -1,9 +1,9 @@
 Live English subtitles in VLC, translated on your own computer with Whisper.
 
 **Which file?**
-- Windows (64-bit): `WhisperSubtitles-Windows-x64.exe`
-- Mac with an Intel processor, macOS 12 or later: `WhisperSubtitles-macOS-Intel.pkg`
-- Mac with Apple silicon: `WhisperSubtitles-macOS-AppleSilicon.pkg` (added when its build finishes)
+- Windows (64-bit): the file ending in `Windows-x64.exe`
+- Mac with an Intel processor, macOS 12 or later: the file ending in `macOS-Intel.pkg`
+- Mac with Apple silicon: the file ending in `macOS-AppleSilicon.pkg` (added when its build finishes)
 
 Close VLC, open the file, then start VLC and play a video. The first video downloads the Whisper model.
 

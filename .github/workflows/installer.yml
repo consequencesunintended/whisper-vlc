@@ -28,6 +28,12 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: packaging/requirements.txt
+      - name: Number a release after its tag
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          # Other builds, and tags that are not a plain number, use the VERSION file.
+          if [[ $GITHUB_REF_NAME =~ ^v?([0-9]+(\.[0-9]+)*)$ ]]; then echo "${BASH_REMATCH[1]}" > VERSION; fi
+          cat VERSION
       - name: Get libraries that still run on macOS 12 (Intel)
         if: inputs.label == 'Intel'
         run: |
@@ -67,7 +73,7 @@ jobs:
         shell: pwsh
         run: |
           choco install vlc -y --no-progress
-          $p = Start-Process dist\WhisperSubtitles-Windows-x64.exe "/VERYSILENT /SUPPRESSMSGBOXES /LOG=setup.log" -PassThru -Wait
+          $p = Start-Process (Get-Item dist\WhisperSubtitles-*-Windows-x64.exe).FullName "/VERYSILENT /SUPPRESSMSGBOXES /LOG=setup.log" -PassThru -Wait
           Get-Content setup.log -Tail 15
           exit $p.ExitCode
       - name: Install VLC and the extension (macOS)
@@ -78,7 +84,7 @@ jobs:
           sudo xattr -dr com.apple.quarantine /Applications/VLC.app
           # Same for the album art question VLC asks on its first launch.
           defaults write org.videolan.vlc VLCFirstRun -date "2026-01-01 00:00:00 +0000"
-          sudo installer -pkg dist/WhisperSubtitles-macOS-*.pkg -target / -verbose
+          sudo installer -pkg dist/WhisperSubtitles-*-macOS-*.pkg -target / -verbose
 
       - name: Play a Spanish video in VLC
         run: |

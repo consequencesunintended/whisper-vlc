@@ -135,6 +135,71 @@ class AudioReader:
         self.box.close()
 
 
+class LoadStatus:
+    """Shows on the video how far the model has got, once a second, until closed."""
+
+    STALLED = 15  # seconds without new data before saying so
+
+    def __init__(self, name, session):
+        self.name, self.session = name, session
+        self.bars = []
+        self.shown = None
+        self.best, self.moved = 0, time.monotonic()
+        self.stop = threading.Event()
+        self.show()
+        self.thread = threading.Thread(target=self.loop, daemon=True)
+
+    def __enter__(self):
+        import faster_whisper.utils
+        from tqdm import tqdm
+        bars = self.bars
+
+        class Bar(tqdm):
+            """The download library's progress bar: counted, but never drawn."""
+
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **{**kwargs, "file": open(os.devnull, "w")})
+                if kwargs.get("unit") == "B":
+                    bars.append(self)
+
+        faster_whisper.utils.disabled_tqdm = Bar
+        self.thread.start()
+        return self
+
+    def __exit__(self, *_):
+        self.stop.set()
+        self.thread.join()
+        emit(f"M\t{self.session}\t")
+
+    def text(self):
+        # Bytes received and bytes written are counted apart; show the leader.
+        done, total = max(((b.n, b.total or 0) for b in self.bars), default=(0, 0))
+        if total < 20e6:  # nothing to download, or the big file has yet to start
+            return f"Loading Whisper model '{self.name}'..."
+        if done > self.best:
+            self.best, self.moved = done, time.monotonic()
+        if done >= total:
+            return f"Preparing Whisper model '{self.name}'..."
+        text = f"Downloading Whisper model '{self.name}': {int(100 * done / total)}% ({done / 1e6:.0f} of {total / 1e6:.0f} MB)"
+        if time.monotonic() - self.moved > self.STALLED:
+            text += " - no data arriving, check the internet connection"
+        return text
+
+    def show(self):
+        # Skipping around the video starts a new session, which begins blank.
+        state = read_state()
+        if state:
+            self.session = state["session"]
+        line = f"M\t{self.session}\t{self.text()}"
+        if line != self.shown:
+            emit(line)
+            self.shown = line
+
+    def loop(self):
+        while not self.stop.wait(1):
+            self.show()
+
+
 def load_model(name):
     import ctranslate2
     from faster_whisper import WhisperModel
@@ -232,11 +297,10 @@ def run():
         sid = state["session"]
         try:
             if state["model"] != model_name:
-                emit(f"M\t{sid}\tLoading Whisper model '{state['model']}' (downloads on first use)...")
                 model = model_name = None
-                model = load_model(state["model"])
+                with LoadStatus(state["model"], sid):
+                    model = load_model(state["model"])
                 model_name = state["model"]
-                emit(f"M\t{sid}\t")
                 continue  # playback moved on while loading
             if sid != session:
                 if reader:

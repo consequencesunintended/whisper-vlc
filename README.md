@@ -26,7 +26,7 @@ The installers are not code-signed, so your system will warn you the first time:
   down and choose **Open Anyway**.
 
 Then open VLC and play something. The first time, Whisper downloads its model (about
-480 MB for `small`, 145 MB for `base`); after that it works offline.
+480 MB for `small`, 145 MB for `base`), showing its progress on the video; after that it works offline.
 
 ### Linux, or from source
 

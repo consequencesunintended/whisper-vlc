@@ -12,6 +12,8 @@ subprocess.run([
     "--add-data", f"{ROOT / 'lua'}{sep}lua",
     "--collect-all", "faster_whisper", "--collect-all", "ctranslate2",
     "--collect-all", "av", "--collect-all", "onnxruntime",
+    # Optional for PyAV and only used for still images.
+    "--exclude-module", "PIL",
     *(["--noconsole"] if os.name == "nt" else []),
     str(ROOT / "helper.py"),
 ], check=True, cwd=ROOT)

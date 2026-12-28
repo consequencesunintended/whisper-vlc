@@ -1,0 +1,6 @@
+# Locked into requirements.txt, whose first lines say how to refresh it.
+faster-whisper
+pyinstaller
+# The last version that runs on Intel Macs with macOS 12.
+onnxruntime<1.20; sys_platform == "darwin" and platform_machine == "x86_64"
+onnxruntime>=1.32; sys_platform != "darwin" or platform_machine != "x86_64"

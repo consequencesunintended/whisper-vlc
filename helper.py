@@ -5,6 +5,7 @@ of playback, runs it through Whisper and appends timed lines to cues.txt.
 Everything is local; the only download is the model, the first time it is used.
 Exits by itself once VLC stops updating state.txt.
 """
+import errno
 import logging
 import os
 import signal
@@ -17,6 +18,10 @@ from urllib.request import url2pathname
 
 import av
 import numpy as np
+
+# The models are public. A Hugging Face login saved on this computer is not needed,
+# and an expired one would make every download fail.
+os.environ["HF_HUB_DISABLE_IMPLICIT_TOKEN"] = "1"
 
 FROZEN = getattr(sys, "frozen", False)  # built by packaging/, not run from source
 if FROZEN:
@@ -223,6 +228,29 @@ def remove_leftovers():
             pass
 
 
+def why(error):
+    """What went wrong while loading the model, for the person watching."""
+    chain = []
+    while error and error not in chain:
+        chain.append(error)
+        error = error.__cause__ or error.__context__
+    for e in chain:
+        status = getattr(getattr(e, "response", None), "status_code", None)
+        if status:
+            return f"huggingface.co answered with error {status}."
+        if "CERTIFICATE_VERIFY_FAILED" in str(e):
+            return "The secure connection was refused: a VPN, antivirus or wrong clock may be the cause."
+        if isinstance(e, OSError) and e.errno == errno.ENOSPC:
+            return "The disk is full."
+        if isinstance(e, PermissionError):
+            return f"No permission to use {e.filename or 'the model folder'}."
+    for e in chain:
+        if isinstance(e, ConnectionError) or type(e).__name__ in (
+                "ConnectError", "ConnectTimeout", "ReadTimeout", "ReadError", "RemoteProtocolError"):
+            return "Cannot reach huggingface.co, check the internet connection."
+    return " ".join(f"{type(chain[0]).__name__}: {chain[0]}".split())[:150]
+
+
 def load_model(name):
     import ctranslate2
     from faster_whisper import WhisperModel
@@ -327,10 +355,12 @@ def run():
                 try:
                     with LoadStatus(state["model"], sid) as status:
                         model = load_model(state["model"])
-                except Exception:
+                except Exception as e:
                     log.exception("could not load the model, trying again soon")
-                    emit(f"M\t{status.session}\tCould not get Whisper model '{state['model']}'. "
-                         "Check the internet connection. Trying again...")
+                    emit(f"M\t{status.session}\tCould not load Whisper model '{state['model']}'. {why(e)} Trying again...")
+                    # Some networks block the faster download servers: use the plain ones next.
+                    from huggingface_hub import constants
+                    constants.HF_HUB_DISABLE_XET = True
                     time.sleep(10)
                     continue
                 model_name = state["model"]

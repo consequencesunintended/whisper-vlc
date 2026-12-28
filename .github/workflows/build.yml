@@ -73,6 +73,8 @@ jobs:
           brew install --cask vlc
           # Skip the "downloaded from the Internet" question nobody is here to answer.
           sudo xattr -dr com.apple.quarantine /Applications/VLC.app
+          # Same for the album art question VLC asks on its first launch.
+          defaults write org.videolan.vlc VLCFirstRun -date "2026-01-01 00:00:00 +0000"
           sudo installer -pkg dist/WhisperSubtitles-macOS-*.pkg -target / -verbose
 
       - name: Play a Spanish video in VLC

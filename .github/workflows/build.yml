@@ -20,6 +20,8 @@ jobs:
           - { os: macos-15-intel, label: Intel, max_macos: 12 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
+    permissions:
+      contents: write # to publish releases
     defaults:
       run:
         shell: bash
@@ -103,19 +105,14 @@ jobs:
           "/Library/Application Support/WhisperSubtitles/whisper-subs" --uninstall
           test ! -e "$HOME/Library/Application Support/org.videolan.vlc/whisper_subs"
 
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: installer-*
-          merge-multiple: true
-      - env:
+      # Each installer is published once its own tests pass, so a long wait for
+      # one kind of machine does not hold up the others.
+      - name: Publish to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
           GH_TOKEN: ${{ github.token }}
-        run: >
-          gh release create "$GITHUB_REF_NAME" *.exe *.pkg --repo "$GITHUB_REPOSITORY"
-          --title "Whisper Subtitles $GITHUB_REF_NAME" --generate-notes
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "Whisper Subtitles $GITHUB_REF_NAME" --notes-file packaging/release-notes.md ||
+            gh release view "$GITHUB_REF_NAME" >/dev/null
+          gh release upload "$GITHUB_REF_NAME" dist/WhisperSubtitles-* --clobber

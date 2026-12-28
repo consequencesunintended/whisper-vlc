@@ -1,0 +1,94 @@
+# Whisper Subtitles for VLC
+
+Live translated subtitles in VLC. While a video plays, the next few seconds of
+audio are run through Whisper **on your own computer** and shown as English
+subtitles, on time with the speech.
+
+## Install
+
+You need [VLC 3](https://www.videolan.org/vlc/). Close VLC, download the installer for
+your computer from the [latest release](https://github.com/consequencesunintended/whisper-vlc/releases/latest)
+and open it:
+
+| Computer | File |
+| --- | --- |
+| Windows (64-bit) | `WhisperSubtitles-Windows-x64.exe` |
+| Mac with Apple silicon (M1 or later) | `WhisperSubtitles-macOS-AppleSilicon.pkg` |
+| Mac with an Intel processor | `WhisperSubtitles-macOS-Intel.pkg` |
+
+The installers are not code-signed, so your system will warn you the first time:
+
+- **Windows**: choose **More info**, then **Run anyway**.
+- **macOS**: close the warning, open **System Settings > Privacy & Security**, scroll
+  down and choose **Open Anyway**.
+
+Then open VLC and play something. The first time, Whisper downloads its model (about
+480 MB for `small`); after that it works offline.
+
+### Linux, or from source
+
+Needs Python 3.9 or newer. In a copy of this repository, with VLC closed:
+
+```bash
+python3 install.py
+```
+
+### Uninstall
+
+- **Windows**: Settings > Apps > Whisper Subtitles for VLC.
+- **macOS**: run these in Terminal:
+
+  ```bash
+  "/Library/Application Support/WhisperSubtitles/whisper-subs" --uninstall
+  sudo rm -rf "/Library/Application Support/WhisperSubtitles"
+  ```
+
+- **From source**: `python3 install.py --uninstall`
+
+## Settings
+
+**View > Whisper Subtitles** (macOS: **VLC > Extensions**):
+
+- **Model**: `tiny`, `base`, `small` (default), `medium`, `large-v3`. Bigger is
+  more accurate and slower. An NVIDIA GPU is used if its CUDA libraries work.
+- **Task**: `translate` gives English. `transcribe` keeps the spoken language.
+- **Spoken language**: `auto`, or a code such as `ja`, `es`, `fr`. Setting it is
+  more reliable than `auto`.
+- **Seconds to prepare ahead**: 5 by default. Whisper hears this much at a time,
+  so 10 to 15 often translates better, but subtitles take longer to appear after
+  you start or seek.
+
+## Limits
+
+- Whisper translates **to English only**.
+- After starting or seeking, the first second or two may have no subtitles.
+- It reads the media a second time to look ahead, so live streams, discs and
+  capture devices will not work. Local files do.
+- Snap and Flatpak versions of VLC are sandboxed and not supported.
+- Turn off the video's own subtitles, or the two will overlap.
+
+## If something goes wrong
+
+Errors appear on the video. Details are in `helper.log`, in the `whisper_subs` folder:
+
+- Windows: `%APPDATA%\vlc\whisper_subs`
+- macOS: `~/Library/Application Support/org.videolan.vlc/whisper_subs`
+- Linux: `~/.local/share/vlc/whisper_subs`
+
+"Skipping ahead" in that log means the computer is too slow for the chosen model.
+
+## How it works
+
+VLC extensions cannot read audio or run on a timer, so there are three parts:
+
+- `lua/extensions/whisper_subs.lua`: the settings panel.
+- `lua/intf/whisper_subs_loop.lua`: runs inside VLC, reports the playback position
+  and draws the subtitles. The installer enables it in VLC's settings file.
+- `helper.py`: decodes the audio ahead and runs Whisper. VLC starts it, and it
+  exits about a minute after VLC closes.
+
+## Building
+
+GitHub Actions builds the installers on every push, installs each one, and plays a
+Spanish clip in VLC to check that the English comes out. To publish a release, update
+`VERSION` and push a matching tag such as `v1.0.0`.

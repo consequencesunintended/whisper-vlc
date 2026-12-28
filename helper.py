@@ -1,0 +1,303 @@
+"""Whisper Subtitles helper: started by the VLC loop script, not by hand.
+
+Reads state.txt (what VLC is playing and where), decodes the audio just ahead
+of playback, runs it through Whisper and appends timed lines to cues.txt.
+Everything is local; the only download is the model, the first time it is used.
+Exits by itself once VLC stops updating state.txt.
+"""
+import logging
+import os
+import signal
+import sys
+import threading
+import time
+from pathlib import Path
+from urllib.parse import urlparse
+from urllib.request import url2pathname
+
+import av
+import numpy as np
+
+FROZEN = getattr(sys, "frozen", False)  # built by packaging/, not run from source
+if FROZEN:
+    import install
+    DIR = install.APP
+else:
+    DIR = Path(__file__).resolve().parent
+RATE = 16000
+IDLE_EXIT = 60  # seconds without a VLC update (pausing still updates)
+log = logging.getLogger("whisper_subs")
+
+
+def read_state():
+    """The current state, or None if missing or caught halfway through a write."""
+    try:
+        text = (DIR / "state.txt").read_text("utf-8", "replace")
+    except OSError:
+        return None
+    s = dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
+    if s.get("end") != "1":
+        return None
+    try:
+        for k in ("beat", "session", "audio"):
+            s[k] = int(s[k])
+        for k in ("time", "lookahead"):
+            s[k] = float(s[k])
+    except (KeyError, ValueError):
+        return None
+    return s
+
+
+def emit(line):
+    with open(DIR / "cues.txt", "a", encoding="utf-8", newline="\n") as f:
+        f.write(line + "\n")
+
+
+def clean(text):
+    return " ".join(str(text).split())
+
+
+def media_path(uri):
+    p = urlparse(uri)
+    if p.scheme != "file":
+        return uri
+    path = url2pathname(p.path)
+    if p.netloc and os.name == "nt":
+        return f"\\\\{p.netloc}{path}"
+    return path
+
+
+class AudioReader:
+    """Sequential 16 kHz mono audio from `start` seconds into a media file."""
+
+    def __init__(self, uri, track, start):
+        self.box = av.open(media_path(uri))
+        streams = self.box.streams.audio
+        if not streams:
+            raise ValueError("no audio track")
+        self.stream = streams[min(track, len(streams) - 1)]
+        self.origin = (self.box.start_time or 0) / av.time_base
+        if start > 0:
+            self.box.seek(int((start + self.origin) * av.time_base))
+        self.resampler = av.AudioResampler("s16", "mono", RATE)
+        self.frames = self.box.decode(self.stream)
+        self.buf = np.zeros(0, np.float32)
+        self.pos = start  # media time of buf[0]
+        self.synced = False
+        self.eof = False
+
+    def fill(self, seconds):
+        need = int(seconds * RATE)
+        parts, have = [self.buf], len(self.buf)
+        while have < need and not self.eof:
+            try:
+                frame = next(self.frames)
+            except (StopIteration, av.error.EOFError):
+                self.eof = True
+                break
+            except av.error.InvalidDataError:
+                continue
+            ftime = None if frame.time is None else frame.time - self.origin
+            frame.pts = None
+            for out in self.resampler.resample(frame):
+                pcm = out.to_ndarray().reshape(-1).astype(np.float32) / 32768
+                if not self.synced:
+                    # Seeks land on or before the target: trim or pad to match.
+                    gap = 0 if ftime is None else int((self.pos - ftime) * RATE)
+                    if gap >= len(pcm):
+                        continue
+                    pcm = pcm[gap:] if gap >= 0 else np.concatenate([np.zeros(-gap, np.float32), pcm])
+                    self.synced = True
+                parts.append(pcm)
+                have += len(pcm)
+        self.buf = np.concatenate(parts)
+
+    def take(self, seconds):
+        """Up to `seconds` of audio, ended at the quietest moment of its second
+        half so that words are not cut in two. Returns (start time, samples)."""
+        self.fill(seconds)
+        n = min(len(self.buf), int(seconds * RATE))
+        if not self.eof:
+            step = RATE // 50
+            lo = n // 2
+            energy = np.square(self.buf[lo:n // step * step][: (n - lo) // step * step])
+            energy = energy.reshape(-1, step).mean(1)
+            smooth = np.convolve(energy, np.ones(10) / 10, "valid")
+            # Later cuts win ties, giving Whisper as much context as possible.
+            best = len(smooth) - 1 - int(np.argmin(smooth[::-1]))
+            n = lo + (best + 5) * step
+        start, pcm = self.pos, self.buf[:n]
+        self.buf = self.buf[n:]
+        self.pos += n / RATE
+        return start, pcm
+
+    def close(self):
+        self.box.close()
+
+
+def load_model(name):
+    import ctranslate2
+    from faster_whisper import WhisperModel
+    if ctranslate2.get_cuda_device_count():
+        try:
+            model = WhisperModel(name, device="cuda", compute_type="auto")
+            list(model.transcribe(np.zeros(RATE, np.float32), language="en")[0])
+            log.info("using the GPU")
+            return model
+        except Exception as e:  # typically missing CUDA libraries
+            log.warning("GPU unusable, using the CPU: %s", e)
+    return WhisperModel(name, device="cpu", compute_type="int8",
+                        cpu_threads=max(1, min(8, (os.cpu_count() or 4) - 1)))
+
+
+class Language:
+    """Pools the evidence of several clips: a single 5 s one is easy to misjudge."""
+
+    def __init__(self, source, fixed):
+        self.source, self.fixed = source, fixed
+        self.scores, self.clips = {}, 0
+
+    def add(self, probs):
+        for lang, p in probs or []:
+            self.scores[lang] = self.scores.get(lang, 0) + p
+        self.clips += 1
+        best = max(self.scores, key=self.scores.get)
+        if self.clips >= 4 and self.scores[best] > 0.6 * self.clips:
+            self.fixed = best
+            log.info("language settled: %s", best)
+        return best
+
+
+def transcribe(model, pcm, state, language):
+    segments, info = model.transcribe(
+        pcm, task=state["task"], language=language, beam_size=2,
+        vad_filter=True, vad_parameters={"min_silence_duration_ms": 500},
+        temperature=(0.0, 0.4),  # fewer retries than the default, to stay on time
+        condition_on_previous_text=False, no_speech_threshold=0.6)
+    out = []
+    for s in segments:
+        text = clean(s.text)
+        if text and not (s.no_speech_prob > 0.6 and s.avg_logprob < -0.8):
+            out.append((s.start, s.end, text))
+    return out, info
+
+
+def lock():
+    """Allow one helper at a time; the OS drops the lock if we crash."""
+    f = open(DIR / "lock", "a+")
+    try:
+        if os.name == "nt":
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        sys.exit(0)
+    return f
+
+
+def heartbeat():
+    """Runs in a thread so that long model downloads do not look like a crash."""
+    beat, changed, n = None, time.monotonic(), 0
+    me = Path(sys.executable if FROZEN else __file__)
+    version = me.stat().st_mtime_ns
+    while True:
+        if not me.exists() or me.stat().st_mtime_ns != version:
+            log.info("updated or uninstalled, exiting")
+            os._exit(0)
+        s = read_state()
+        if s and s["beat"] != beat:
+            beat, changed = s["beat"], time.monotonic()
+        if time.monotonic() - changed > IDLE_EXIT:
+            log.info("VLC is gone, exiting")
+            os._exit(0)
+        n += 1
+        try:
+            (DIR / "alive.txt").write_text(f"{os.getpid()}-{n}")
+        except OSError:
+            pass
+        time.sleep(1)
+
+
+def run():
+    model = model_name = failed = None
+    session = reader = language = None
+    while True:
+        state = read_state()
+        if not state or state["session"] == failed:
+            time.sleep(0.1)
+            continue
+        sid = state["session"]
+        try:
+            if state["model"] != model_name:
+                emit(f"M\t{sid}\tLoading Whisper model '{state['model']}' (downloads on first use)...")
+                model = model_name = None
+                model = load_model(state["model"])
+                model_name = state["model"]
+                emit(f"M\t{sid}\t")
+                continue  # playback moved on while loading
+            if sid != session:
+                if reader:
+                    reader.close()
+                    reader = None
+                source = (state["uri"], state["audio"], state["language"])
+                if not language or language.source != source:
+                    language = Language(source, None if state["language"] == "auto" else state["language"])
+                reader = AudioReader(state["uri"], state["audio"], state["time"])
+                session = sid
+                emit(f"M\t{sid}\t")
+            if reader.eof and not len(reader.buf):
+                time.sleep(0.2)
+                continue
+            if reader.pos < state["time"] - 2:
+                # Too slow to keep up: skip to now rather than caption the past.
+                log.warning("%.1f s behind, skipping ahead", state["time"] - reader.pos)
+                reader.close()
+                reader = AudioReader(state["uri"], state["audio"], state["time"])
+            if reader.pos >= state["time"] + state["lookahead"]:
+                time.sleep(0.1)
+                continue
+            start, pcm = reader.take(max(5.0, state["lookahead"]))
+            began = time.monotonic()
+            cues, info = transcribe(model, pcm, state, language.fixed)
+            if cues and not language.fixed:
+                best = language.add(info.all_language_probs)
+                if best != info.language:
+                    cues, info = transcribe(model, pcm, state, best)
+            log.info("%.1f-%.1f s (playing %.1f) took %.1f s, %s: %s", start, reader.pos,
+                     state["time"], time.monotonic() - began, info.language, cues)
+            for i, (a, b, text) in enumerate(cues):
+                # Hold short lines long enough to read, but not over the next one.
+                b = max(b, a + min(4.0, 1.0 + len(text) / 20))
+                if i + 1 < len(cues):
+                    b = min(b, max(cues[i + 1][0], a + 0.1))
+                emit(f"C\t{sid}\t{int((start + a) * 1000)}\t{int((start + b) * 1000)}\t{text}")
+        except Exception as e:
+            log.exception("failed")
+            emit(f"M\t{sid}\tWhisper Subtitles: {clean(e)[:120]}")
+            failed = sid
+
+
+def main():
+    # Without a console these are None, and the download progress bar crashes.
+    sys.stdout = sys.stdout or open(os.devnull, "w")
+    sys.stderr = sys.stderr or open(os.devnull, "w")
+    if FROZEN and len(sys.argv) > 1:
+        return install.packaged(sys.argv[1])
+    if hasattr(signal, "pthread_sigmask"):
+        # VLC starts us with signals blocked, which would make `kill` do nothing.
+        signal.pthread_sigmask(signal.SIG_SETMASK, [])
+    keep = lock()  # noqa: F841 - held until exit
+    logging.basicConfig(filename=DIR / "helper.log", filemode="w", level=logging.INFO,
+                        encoding="utf-8", format="%(asctime)s %(message)s")
+    logging.getLogger("faster_whisper").setLevel(logging.WARNING)
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    (DIR / "cues.txt").write_text("")
+    threading.Thread(target=heartbeat, daemon=True).start()
+    run()
+
+
+if __name__ == "__main__":
+    main()

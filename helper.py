@@ -298,8 +298,15 @@ def run():
         try:
             if state["model"] != model_name:
                 model = model_name = None
-                with LoadStatus(state["model"], sid):
-                    model = load_model(state["model"])
+                try:
+                    with LoadStatus(state["model"], sid) as status:
+                        model = load_model(state["model"])
+                except Exception:
+                    log.exception("could not load the model, trying again soon")
+                    emit(f"M\t{status.session}\tCould not get Whisper model '{state['model']}'. "
+                         "Check the internet connection. Trying again...")
+                    time.sleep(10)
+                    continue
                 model_name = state["model"]
                 continue  # playback moved on while loading
             if sid != session:

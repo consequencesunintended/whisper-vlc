@@ -31,14 +31,33 @@ def read(name):
     return p.read_text("utf-8", "replace") if p.exists() else ""
 
 
-def attempt(name, extra, limit):
+class MacApp:
+    """VLC opened through macOS, as from the Finder. Its window does not come up
+    on the build machines when the program inside the app is run directly."""
+
+    def __init__(self, args, logfile):
+        app = sys.argv[1].split("/Contents/")[0]
+        subprocess.run(["open", "-n", "--stdout", logfile, "--stderr", logfile, "-a", app, "--args", *args], check=True)
+        time.sleep(5)
+
+    def poll(self):
+        return None if subprocess.run(["pgrep", "-x", "VLC"], stdout=subprocess.DEVNULL).returncode == 0 else "gone"
+
+    def kill(self):
+        subprocess.run(["pkill", "-9", "-x", "VLC"])
+        time.sleep(2)
+
+
+def attempt(name, extra, limit, as_app=False):
     """Play the clip on repeat until its translation turns up."""
     for f in ("cues.txt", "state.txt"):
         (APP / f).unlink(missing_ok=True)
     logfile = OUT / f"vlc-{name}.log"
-    vlc = subprocess.Popen(
-        [sys.argv[1], *extra, "--aout=dummy", "--repeat", "--no-video-title-show", "-vv", str(ROOT / "tests/spanish.mkv")],
-        stdout=open(logfile, "wb"), stderr=subprocess.STDOUT)
+    args = [*extra, "--aout=dummy", "--repeat", "--no-video-title-show", "-vv", str(ROOT / "tests/spanish.mkv")]
+    if as_app:
+        vlc = MacApp(args, logfile)
+    else:
+        vlc = subprocess.Popen([sys.argv[1], *args], stdout=open(logfile, "wb"), stderr=subprocess.STDOUT)
     ok, deadline = False, time.time() + limit
     while time.time() < deadline and vlc.poll() is None and not ok:
         time.sleep(1)
@@ -54,15 +73,17 @@ def attempt(name, extra, limit):
     print("--- state.txt\n" + read("state.txt"))
     print("--- cues.txt\n" + read("cues.txt"))
     print("--- helper.log\n" + read("helper.log")[-6000:])
-    print("--- VLC log\n" + "\n".join(ours[-40:] if ok else [x[:300] for x in log[4:200] + log[-60:]]))
+    print("--- VLC log\n" + "\n".join(ours[-40:] if ok else [x[:300] for x in log[4:60] + ["..."] + log[-90:]]))
     return ok and not any("Error loading script" in x or "whisper_subs:" in x for x in ours)
 
 
 print("command:", read("command.txt"))
 print("settings:", read("settings.txt"))
 mac = sys.platform == "darwin"
-passed = attempt("normal", [] if mac else ["--no-qt-privacy-ask"], 240)
+passed = attempt("normal", [] if mac else ["--no-qt-privacy-ask"], 150, as_app=mac)
 if not passed:
     # Only to tell a problem with VLC's window from one with the extension.
     attempt("no-interface", ["-I", "dummy"], 90)
+    if mac:
+        attempt("without-extension", ["--extraintf="], 20, as_app=True)
 sys.exit(0 if passed else "FAILED")

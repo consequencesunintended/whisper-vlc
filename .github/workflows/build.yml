@@ -71,6 +71,8 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           brew install --cask vlc
+          # Skip the "downloaded from the Internet" question nobody is here to answer.
+          sudo xattr -dr com.apple.quarantine /Applications/VLC.app
           sudo installer -pkg dist/WhisperSubtitles-macOS-*.pkg -target / -verbose
 
       - name: Play a Spanish video in VLC

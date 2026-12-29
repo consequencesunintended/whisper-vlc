@@ -4,6 +4,10 @@ Live translated subtitles in VLC. While a video plays, the next few seconds of
 audio are run through Whisper **on your own computer** and shown as English
 subtitles, on time with the speech.
 
+![image](https://github.com/user-attachments/assets/6600532c-d65a-480a-ade3-4e43053c10e0)
+
+![image](https://github.com/user-attachments/assets/86d6626c-b824-4f4c-9e3f-b27e65baf02b)
+
 ## Install
 
 You need [VLC 3](https://www.videolan.org/vlc/). Close VLC, download the installer for

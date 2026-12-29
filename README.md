@@ -29,14 +29,6 @@ Then open VLC and play something. The first time, Whisper downloads its model (a
 480 MB for `small`, 145 MB for `base`), showing its progress on the video; after
 that it works offline. If you close VLC meanwhile, the download finishes in the background.
 
-### Linux, or from source
-
-Needs Python 3.9 or newer. In a copy of this repository, with VLC closed:
-
-```bash
-python3 install.py
-```
-
 ### Uninstall
 
 - **Windows**: Settings > Apps > Whisper Subtitles for VLC.

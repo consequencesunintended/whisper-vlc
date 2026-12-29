@@ -37,7 +37,6 @@ that it works offline. If you close VLC meanwhile, the download finishes in the 
 
 - **Windows**: Settings > Apps > Whisper Subtitles for VLC.
 - **macOS**: open **Uninstall Whisper Subtitles** in your Applications folder.
-- **From source**: `python3 install.py --uninstall`
 
 ## Settings
 

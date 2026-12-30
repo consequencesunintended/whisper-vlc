@@ -1,0 +1,11 @@
+name: Debug replay on macOS (temporary)
+on: { push: { branches: [debug-mac-replay] } }
+permissions: { contents: read }
+jobs:
+  replay:
+    runs-on: macos-15-intel
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - run: bash tests/debug.sh

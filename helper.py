@@ -22,6 +22,9 @@ import numpy as np
 # The models are public. A Hugging Face login saved on this computer is not needed,
 # and an expired one would make every download fail.
 os.environ["HF_HUB_DISABLE_IMPLICIT_TOKEN"] = "1"
+# These libraries would otherwise report usage to their makers. README.md promises not to.
+os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"
 
 FROZEN = getattr(sys, "frozen", False)  # built by packaging/, not run from source
 if FROZEN:
@@ -313,6 +316,8 @@ def why(error):
 def load_model(name):
     import ctranslate2
     from faster_whisper import WhisperModel
+    import onnxruntime  # finds the speech; on Windows this is its only off switch
+    onnxruntime.disable_telemetry_events()
     remove_leftovers()
     if ctranslate2.get_cuda_device_count():
         try:

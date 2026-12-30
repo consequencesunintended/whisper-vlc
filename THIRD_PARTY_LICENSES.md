@@ -37,7 +37,7 @@ covered by the GPL.
 | FFmpeg 9.1 | LGPL 3 or later | `ffmpeg`, `LGPL-3.0`, `GPL-3.0` | [ffmpeg-9.1.tar.xz](https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz) |
 | x264 | GPL 2 or later | `GPL-2.0` | [0480cb05](https://code.videolan.org/videolan/x264/-/archive/0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee/x264-0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee.tar.bz2) |
 | x265 4.3 | GPL 2 or later | `GPL-2.0` | [x265_4.3.tar.gz](https://github.com/Multicorewareinc/x265/releases/download/4.3/x265_4.3.tar.gz) |
-| bwlame 4.1.0 (from LAME) | LGPL 2 or later | `LGPL-2.1` | [v4.1.0](https://github.com/basswood-io/bwlame/archive/refs/tags/v4.1.0.tar.gz) |
+| bwlame 4.1.0 (from LAME) | LGPL 2 or later | `LGPL-2.1` | its page was taken down; original: [LAME](https://lame.sourceforge.io/) |
 | FriBidi 1.0.18 | LGPL 2.1 or later | `fribidi` | [fribidi-1.0.18.tar.xz](https://github.com/fribidi/fribidi/releases/download/v1.0.18/fribidi-1.0.18.tar.xz) |
 | GNU libiconv (Windows) | LGPL 2.1 or later | `LGPL-2.1` | [libiconv](https://ftp.gnu.org/gnu/libiconv/) |
 | GCC runtime (Windows) | GPL 3 with the GCC runtime exception | `GPL-3.0`, `gcc-runtime-exception` | [gcc](https://ftp.gnu.org/gnu/gcc/) |

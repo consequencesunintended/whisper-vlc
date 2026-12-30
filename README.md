@@ -11,7 +11,7 @@ subtitles, on time with the speech.
 ## Install
 
 You need [VLC 3](https://www.videolan.org/vlc/). Close VLC, download the installer for
-your computer from the [latest release](https://github.com/consequencesunintended/whisper-vlc/releases/latest)
+your computer from the [latest release](https://github.com/touchthemirror/whisper-vlc/releases/latest)
 and open it:
 
 | Computer | File |

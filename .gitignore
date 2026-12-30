@@ -1,0 +1,10 @@
+__pycache__/
+build/
+dist/
+models/
+*.spec
+results.txt
+errors.txt
+engine/
+cpp/
+out/

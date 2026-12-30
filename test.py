@@ -6,6 +6,7 @@ downloaded into this folder (or reused if the VLC extension already has one).
 import os
 import platform
 import queue
+import re
 import statistics
 import subprocess
 import sys
@@ -96,7 +97,7 @@ def measure(name, command, passive=False):
         answers = queue.Queue()
         threading.Thread(target=lambda: ([answers.put(x) for x in p.stdout], answers.put(None)),
                          daemon=True).start()
-        lines, end, problem = [], time.monotonic() + LIMIT, ""
+        lines, notes, end, problem = [], set(), time.monotonic() + LIMIT, ""
         todo = "".join(f"{lang} {file}\n" for _ in range(ROUNDS) for lang, file, _ in CLIPS)
         try:
             p.stdin.write(todo.encode())
@@ -114,8 +115,12 @@ def measure(name, command, passive=False):
                 if p.wait():
                     problem = f"failed (code {p.returncode})"
                 break
-            took, text = line.decode("utf-8", "replace").rstrip("\r\n").split("\t", 1)
-            lines.append((float(took), text.strip()))
+            line = line.decode("utf-8", "replace").rstrip("\r\n")
+            took = re.match(r"(\d+\.\d+)\t(.*)", line)
+            if took:
+                lines.append((float(took[1]), took[2].strip()))
+            elif line.strip():  # a library's own message
+                notes.add(line.strip().replace(str(Path.home()), "~")[:200])
         p.wait()
         errors.seek(0)
         said = errors.read().decode("utf-8", "replace").strip().splitlines()
@@ -126,6 +131,8 @@ def measure(name, command, passive=False):
         rest = times[1:] or times
         result = f"{statistics.median(rest):6.2f} s   slowest {max(rest):6.2f} s   first {times[0]:6.2f} s   loading {lines[0][0]:5.1f} s"
     say(f"{name:44}{result}{'   ' + problem if problem else ''}")
+    for note in sorted(notes)[:3]:
+        say(f"    (it said: {note})")
     if problem and said:
         # Only the message: it could otherwise name folders on this computer.
         say("    " + said[-1].replace(str(Path.home()), "~")[:200])

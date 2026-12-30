@@ -1,5 +1,5 @@
 brew install --cask vlc >/dev/null 2>&1 & 
-curl -sSfLO https://github.com/touchthemirror/whisper-vlc/releases/download/v1.5/WhisperSubtitles-1.5-macOS-Intel.pkg; wait
+curl -sSfLO https://github.com/touchthemirror/whisper-vlc/releases/download/v1.5/WhisperSubtitles-1.5-macOS-$([ $(uname -m) = arm64 ] && echo AppleSilicon || echo Intel).pkg; wait
 sudo xattr -dr com.apple.quarantine /Applications/VLC.app; defaults write org.videolan.vlc VLCFirstRun -date "2026-01-01 00:00:00 +0000"
 sudo installer -pkg *.pkg -target / | tail -1
 D="$HOME/Library/Application Support/org.videolan.vlc"
@@ -15,10 +15,10 @@ r('  shown = text\n','  shown = text\n  vlc.msg.info("WS draw " .. tostring(chan
 r('  last_time = t\n','  last_time = t\n  if tick % 10 == 0 then vlc.msg.info(string.format("WS t=%.1f session=%d cues=%d first=%s", t, session, #cues, tostring(cues[1] and cues[1][1]))) end\n')
 open(f,'w').write(s)
 P
-sed -i '' 's/language=auto/language=es/' "$D/whisper_subs/settings.txt"
+sed -i '' 's/model=small/model=base/' "$D/whisper_subs/settings.txt"
 P="$D/whisper_subs"; ls /Applications/VLC.app/Contents/MacOS/plugins | grep -E "yuv|text|freetype|vmem"
-open -n --stdout vlc.log --stderr vlc.log -a VLC --args --aout=dummy --vout=yuv --yuv-file="$PWD/o.yuv" --yuv-chroma=I420 --repeat --no-video-title-show -vv "$PWD/tests/spanish.mkv"
-sleep 75; pkill -9 -x VLC; ls -l o.yuv; head -c 100 o.yuv | xxd | head -3
+open -n --stdout vlc.log --stderr vlc.log -a VLC --args --aout=dummy --vout=yuv --yuv-file="$PWD/o.yuv" --yuv-chroma=I420 --repeat --no-video-title-show -vv "$PWD/tests/start.mkv"
+sleep 100; pkill -9 -x VLC; ls -l o.yuv; head -c 100 o.yuv | xxd | head -3
 grep -aE "WS (vout|channel|draw)|whisper_subs:|reus|saving a free|destroying|text renderer|freetype|EOF" vlc.log | sed 's/^\[[^]]*\] //' | cut -c1-160 | head -90; grep -a "WS t=" vlc.log | sed 's/.*WS//' | awk 'NR%2==0' | tr '\n' ';'
 echo; grep -aE "VoutDisplayEvent|original format|chroma I420" vlc.log | head -5
 echo "=== cues"; cat "$P/cues.txt"

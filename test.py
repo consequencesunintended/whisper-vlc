@@ -3,6 +3,7 @@
 Nothing is installed or changed, and nothing is sent anywhere. The models are
 downloaded into this folder (or reused if the VLC extension already has one).
 """
+import multiprocessing
 import os
 import platform
 import queue
@@ -195,6 +196,7 @@ def main():
 
 
 if __name__ == "__main__":
+    multiprocessing.freeze_support()  # else Python's own helper process repeats the whole test
     if sys.argv[1:2] == ["--current"]:
         current_engine(*sys.argv[2:4])
     for stream in (sys.stdout, sys.stderr):

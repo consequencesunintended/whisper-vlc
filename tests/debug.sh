@@ -30,7 +30,6 @@ b=io.BytesIO(); sheet.save(b,"JPEG",quality=55); print("IMG",num,base64.b64encod
 P
 python3 -m venv v && v/bin/pip -q install pillow numpy 2>/dev/null
 go() { n=$1 t=$2; shift 2; open -n --stdout $n.log --stderr $n.log -a /Applications/VLC.app --args --aout=dummy --vout=yuv --yuv-file="$PWD/$n.yuv" --yuv-chroma=I420 -vv "$@"; sleep $t; pkill -9 -x VLC; sleep 1; v/bin/python sheet.py $n.yuv $n
-  echo "== $n"; sed 's/^\[[^]]*\] //' $n.log | grep -aiE "freetype|font|blend|spu|subpic|text renderer|WS draw|WS vout|heap" | cut -c1-190 | uniq -c | head -45; }
-go 10 22 --sub-source=marq --marq-marquee=HELLO --extraintf= "$PWD/tests/spanish.mkv"
-go 11 45 --repeat --no-video-title-show "$PWD/tests/spanish.mkv"
+  echo "== $n"; sed 's/^\[[^]]*\] //' $n.log | grep -aiE "freetype|font|blend|spu|subpic|text renderer|WS draw|WS vout|heap" | cut -c1-190 | uniq -c | grep -v "main blend" | head -60; }
+go 11 62 --codec=avcodec,none --avcodec-hw=none --repeat --no-video-title-show "$PWD/tests/spanish.mkv"
 sw_vers; /Applications/VLC.app/Contents/MacOS/VLC --version 2>/dev/null | head -1

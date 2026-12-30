@@ -87,6 +87,30 @@ VLC extensions cannot read audio or run on a timer, so there are three parts:
 - `helper.py`: decodes the audio ahead and runs Whisper. VLC starts it, and it
   exits about a minute after VLC closes.
 
+## Code signing policy
+
+The installers are **not signed yet**. This is the policy for when they are.
+
+- **What is signed**: only installers that GitHub Actions builds from this repository, for
+  a published release.
+- **Committers and reviewers**: [touchthemirror](https://github.com/touchthemirror)
+- **Approvers**: [touchthemirror](https://github.com/touchthemirror), who approves each
+  release by hand.
+- **Windows certificate**: we plan to apply to [SignPath Foundation](https://signpath.org/).
+  If accepted: free code signing provided by [SignPath.io](https://signpath.io/),
+  certificate by [SignPath Foundation](https://signpath.org/).
+
+### Privacy
+
+This program will not transfer any information to other networked systems unless
+specifically requested by the user or the person installing or operating it.
+
+- Your videos, their audio and the subtitles stay on your computer.
+- The one thing it goes online for is the Whisper model you choose, downloaded from
+  [Hugging Face](https://huggingface.co/privacy) the first time it is needed. Like any
+  download, that shows them your IP address.
+- Usage reports built into the bundled libraries are turned off.
+
 ## Building
 
 GitHub Actions builds the installers on every push, installs each one, and plays a
@@ -97,3 +121,9 @@ are added to it as they pass. To add them from a build that already ran, use the
 
 The libraries are locked in `packaging/requirements.txt`, so they only get security fixes
 when that file is refreshed. Do that before a release, with the command at its top.
+
+## License
+
+[MIT](LICENSE) for the code in this repository. The installers also contain other
+people's software under its own terms, some of it GPL and some not open source: see
+[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

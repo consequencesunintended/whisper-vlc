@@ -18,6 +18,7 @@ WizardStyle=modern
 
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\_internal"
+Type: filesandordirs; Name: "{app}\licenses"
 
 [Files]
 Source: "..\dist\whisper-subs\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion

@@ -13,4 +13,6 @@ The installers are not code-signed, so expect a warning:
 
 To change settings or turn the subtitles off: **View > Whisper Subtitles** on Windows, **VLC > Extensions > Whisper Subtitles** on a Mac.
 
+[Code signing policy](https://github.com/touchthemirror/whisper-vlc#code-signing-policy) · [Third-party licenses and source code](https://github.com/touchthemirror/whisper-vlc/blob/main/THIRD_PARTY_LICENSES.md)
+
 To remove it: **Settings > Apps** on Windows, or **Uninstall Whisper Subtitles** in the Applications folder on a Mac.

@@ -155,6 +155,8 @@ local function step()
     for _, k in ipairs({ "model", "task", "language", "enabled" }) do
       if old[k] ~= settings[k] then new_session() end
     end
+    -- The settings panel wants a model deleted, which is the helper's job.
+    if read_all("delete.txt") then watch_helper() end
   end
   local input = vlc.object.input()
   local item = input and vlc.input.item()

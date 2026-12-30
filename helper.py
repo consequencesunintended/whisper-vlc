@@ -30,6 +30,7 @@ if FROZEN:
 else:
     DIR = Path(__file__).resolve().parent
 RATE = 16000
+MODELS = ("tiny", "base", "small", "medium", "large-v3")
 IDLE_EXIT = 60  # seconds without a VLC update (pausing still updates)
 log = logging.getLogger("whisper_subs")
 
@@ -141,6 +142,7 @@ class AudioReader:
 
 
 loading = None  # the LoadStatus while a model is being fetched
+loaded = ""  # name of the model in use
 
 
 class LoadStatus:
@@ -226,6 +228,63 @@ def remove_leftovers():
                 f.unlink()
         except OSError:
             pass
+
+
+def downloaded():
+    """The models on this computer: {name: its entry in the download library's cache}."""
+    from huggingface_hub import scan_cache_dir
+    from huggingface_hub.errors import CacheNotFound
+    try:
+        cache = scan_cache_dir()
+    except CacheNotFound:
+        return None, {}
+    repos = {r.repo_id: r for r in cache.repos if r.repo_type == "model"}
+    names = {name: repos.get(f"Systran/faster-whisper-{name}") for name in MODELS}
+    return cache, {name: repo for name, repo in names.items() if repo}
+
+
+def list_models(error=""):
+    """Writes models.txt, from which the settings panel fills its list."""
+    lines = [f"{name}={repo.size_on_disk}\n" for name, repo in downloaded()[1].items()]
+    (DIR / "models.txt").write_text("".join(lines) + f"error={clean(error)}\n", "utf-8")
+
+
+def delete_models(*names):
+    # The library must do it: the big files can live outside the model's folder.
+    cache, found = downloaded()
+    revisions = [v.commit_hash for name in names if name in found for v in found[name].revisions]
+    if revisions:
+        cache.delete_revisions(*revisions).execute()
+    left = [name for name in names if name in downloaded()[1]]
+    if left:
+        raise OSError(f"{', '.join(left)} could not be deleted, a file may be in use")
+    log.info("deleted %s", ", ".join(names))
+
+
+def serve_panel(refresh):
+    """Deletes the models the settings panel listed in delete.txt, if any."""
+    names, errors = [], []
+    if (DIR / "delete.txt").exists():
+        # Moved first, so that a name added meanwhile is not lost.
+        taken = DIR / "deleting.txt"
+        os.replace(DIR / "delete.txt", taken)
+        names = taken.read_text("utf-8").split()
+        taken.unlink()
+    for name in names:
+        fetching = loading
+        try:
+            if fetching and fetching.name == name:
+                raise OSError(f"{name} is being loaded, try again when that is done")
+            if name in MODELS:
+                delete_models(name)
+        except Exception as e:
+            log.exception("could not delete %s", name)
+            errors.append(str(e))
+    if names or refresh:
+        try:
+            list_models(" ".join(errors))
+        except Exception:
+            log.exception("could not list the models")
 
 
 def why(error):
@@ -318,6 +377,7 @@ def lock():
 def heartbeat():
     """Runs in a thread so that long model downloads do not look like a crash."""
     beat, changed, n = None, time.monotonic(), 0
+    listed = None  # the model that was loaded when the list was last written
     me = Path(sys.executable if FROZEN else __file__)
     version = me.stat().st_mtime_ns
     while True:
@@ -337,17 +397,26 @@ def heartbeat():
             (DIR / "alive.txt").write_text(f"{os.getpid()}-{n}")
         except OSError:
             pass
+        try:
+            serve_panel(listed != loaded)
+            listed = loaded
+        except OSError:
+            log.exception("could not answer the settings panel")
         time.sleep(1)
 
 
 def run():
+    global loaded
     model = model_name = failed = None
+    # Left by an earlier VLC. It may be the panel, not a video, that needs us now.
+    old = (read_state() or {}).get("beat")
     session = reader = language = None
     while True:
         state = read_state()
-        if not state or state["session"] == failed:
+        if not state or state["beat"] == old or state["session"] == failed:
             time.sleep(0.1)
             continue
+        old = None
         sid = state["session"]
         try:
             if state["model"] != model_name:
@@ -363,7 +432,7 @@ def run():
                     constants.HF_HUB_DISABLE_XET = True
                     time.sleep(10)
                     continue
-                model_name = state["model"]
+                loaded = model_name = state["model"]
                 continue  # playback moved on while loading
             if sid != session:
                 if reader:
@@ -412,7 +481,12 @@ def main():
     sys.stdout = sys.stdout or open(os.devnull, "w")
     sys.stderr = sys.stderr or open(os.devnull, "w")
     if FROZEN and len(sys.argv) > 1:
-        return install.packaged(sys.argv[1])
+        if sys.argv[1] == "--delete-models":
+            return delete_models(*MODELS)
+        install.packaged(sys.argv[1])
+        if sys.argv[1] == "--install":
+            list_models()
+        return
     if hasattr(signal, "pthread_sigmask"):
         # VLC starts us with signals blocked, which would make `kill` do nothing.
         signal.pthread_sigmask(signal.SIG_SETMASK, [])

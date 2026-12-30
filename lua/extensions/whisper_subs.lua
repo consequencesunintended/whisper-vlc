@@ -4,7 +4,10 @@
 
 local MODELS = { "tiny", "base", "small", "medium", "large-v3" }
 local TASKS = { "translate", "transcribe" }
-local dlg, status, model_dd, task_dd, lang_in, ahead_in
+local dlg, status, model_dd, task_dd, lang_in, ahead_in, files_dd
+local files, confirmed  -- downloaded models; the one whose deletion was asked once
+local gone = {}         -- models deleted since the panel opened
+local files_row = {}    -- widgets of the list, absent when nothing is downloaded
 
 -- Not a top-level constant: `vlc` does not exist while VLC scans this file.
 local function open(name, mode)
@@ -21,8 +24,8 @@ function descriptor()
   }
 end
 
-local function path()
-  return vlc.config.userdatadir() .. "/whisper_subs/settings.txt"
+local function path(name)
+  return vlc.config.userdatadir() .. "/whisper_subs/" .. (name or "settings.txt")
 end
 
 local function load_settings()
@@ -65,6 +68,65 @@ local function fill(dd, names, current)
   for i, n in ipairs(names) do if n ~= current then dd:add_value(n, i) end end
 end
 
+-- models.txt is written by the helper: <model>=<bytes>, and error=<text>.
+-- delete.txt holds the names of models it has yet to delete.
+local delete_model
+local function list_files()
+  files = {}
+  local problem = ""
+  local f = open(path("delete.txt"), "r")
+  if f then
+    for name in (f:read("*a") or ""):gmatch("[^\r\n]+") do gone[name] = true end
+    f:close()
+  end
+  f = open(path("models.txt"), "r")
+  if f then
+    for k, v in (f:read("*a") or ""):gmatch("([%w%-]+)=([^\r\n]*)") do
+      if k == "error" then problem = v
+      elseif not gone[k] then files[#files + 1] = { k, tonumber(v) or 0 } end
+    end
+    f:close()
+  end
+  -- New widgets each time: VLC keeps showing the entries of a cleared list.
+  for _, w in ipairs(files_row) do dlg:del_widget(w) end
+  files_row = {}
+  if #files == 0 then return problem end
+  files_dd = dlg:add_dropdown(2, 5, 1, 1)
+  files_row = { files_dd, dlg:add_label("Downloaded models:", 1, 5, 1, 1),
+    dlg:add_button("Delete", delete_model, 2, 6, 1, 1) }
+  for i, m in ipairs(files) do
+    files_dd:add_value(string.format("%s (%d MB)", m[1], math.floor(m[2] / 1000000 + 0.5)), i)
+  end
+  return problem
+end
+
+function delete_model()
+  local chosen = files[files_dd:get_value()]
+  if not chosen then return end
+  local name, s = chosen[1], load_settings()
+  if s.enabled == "1" and s.model == name then
+    status:set_text(name .. " is in use. Turn on another model first.")
+    return
+  end
+  if confirmed ~= name then
+    confirmed = name
+    status:set_text("Click Delete again to remove " .. name .. ".")
+    return
+  end
+  confirmed = nil
+  local f = open(path("delete.txt"), "a")
+  if not f then
+    status:set_text("Cannot delete it. Run the installer again.")
+    return
+  end
+  f:write(name .. "\n")
+  f:close()
+  -- Extensions cannot wait for the helper; a failure shows when the panel reopens.
+  gone[name] = true
+  list_files()
+  status:set_text("Deleted " .. name .. ".")
+end
+
 function activate()
   local s = load_settings()
   dlg = vlc.dialog("Whisper Subtitles")
@@ -78,9 +140,12 @@ function activate()
   lang_in = dlg:add_text_input(s.language, 2, 3, 1, 1)
   dlg:add_label("Seconds to prepare ahead:", 1, 4, 1, 1)
   ahead_in = dlg:add_text_input(s.lookahead, 2, 4, 1, 1)
-  dlg:add_button("Turn on / apply", turn_on, 1, 5, 1, 1)
-  dlg:add_button("Turn off", turn_off, 2, 5, 1, 1)
-  status = dlg:add_label(s.enabled == "1" and "Subtitles are ON" or "Subtitles are OFF", 1, 6, 2, 1)
+  status = dlg:add_label(s.enabled == "1" and "Subtitles are ON" or "Subtitles are OFF", 1, 7, 2, 1)
+  dlg:add_button("Turn on / apply", turn_on, 1, 8, 1, 1)
+  dlg:add_button("Turn off", turn_off, 2, 8, 1, 1)
+  confirmed, files_row, gone = nil, {}, {}
+  local problem = list_files()
+  if problem ~= "" then status:set_text("Not deleted: " .. problem) end
   dlg:show()
 end
 

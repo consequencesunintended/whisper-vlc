@@ -12,9 +12,9 @@ case "$1" in
 user)
   # The helper stays around for a minute after VLC closes.
   pkill -x -U "$(id -u)" whisper-subs || true
-  if [ -x "$program/whisper-subs" ]; then "$program/whisper-subs" --uninstall; fi
-  if [ "${2:-}" = models ]; then
-    rm -rf "$HOME"/.cache/huggingface/hub/models--Systran--faster-whisper-*
+  if [ -x "$program/whisper-subs" ]; then
+    if [ "${2:-}" = models ]; then "$program/whisper-subs" --delete-models; fi
+    "$program/whisper-subs" --uninstall
   fi
   ;;
 system)

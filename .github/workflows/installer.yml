@@ -97,6 +97,15 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          $hub = "$env:USERPROFILE\.cache\huggingface\hub"
+          function Big { (Get-ChildItem $hub -Recurse -File | Where-Object Length -gt 20MB | Measure-Object).Count }
+          if ((Big) -eq 0) { throw "no model to delete" }
+          Get-Content "$env:APPDATA\vlc\whisper_subs\models.txt"
+          # The helper is still running, so ask the way the settings panel does.
+          Set-Content "$env:APPDATA\vlc\whisper_subs\delete.txt" "small"
+          Start-Sleep 8
+          Get-Content "$env:APPDATA\vlc\whisper_subs\models.txt"
+          if ((Big) -ne 0) { throw "model not deleted" }
           Start-Process "$env:LOCALAPPDATA\Programs\WhisperSubtitles\unins000.exe" "/VERYSILENT /SUPPRESSMSGBOXES" -Wait
           Start-Sleep 5
           if (Test-Path "$env:APPDATA\vlc\whisper_subs") { throw "left behind" }
@@ -129,6 +138,7 @@ jobs:
           none() { if "$@"; then echo "left behind"; exit 1; fi; }
           none grep -E '^(lua-intf|extraintf)=.*(whisper|luaintf)' "$HOME/Library/Preferences/org.videolan.vlc/vlcrc"
           none ls -d ~/.cache/huggingface/hub/models--Systran--*
+          test -z "$(find ~/.cache/huggingface/hub -type f -size +20M)"
           none grep whisper-vlc <(pkgutil --pkgs)
           none pgrep -x whisper-subs
 

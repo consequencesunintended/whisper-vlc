@@ -52,6 +52,9 @@ that it works offline. If you close VLC meanwhile, the download finishes in the 
 - **Seconds to prepare ahead**: 5 by default. Whisper hears this much at a time,
   so 10 to 15 often translates better, but subtitles take longer to appear after
   you start or seek.
+- **Downloaded models**: what is on your disk and its size. Pick one and click **Delete**
+  twice to free the space. It is downloaded again if you ever switch back to it. This
+  only shows once something has been downloaded.
 
 ## Limits
 

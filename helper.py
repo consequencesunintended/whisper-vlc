@@ -450,6 +450,7 @@ def run():
             if reader.pos < state["time"] - 2:
                 # Too slow to keep up: skip to now rather than caption the past.
                 log.warning("%.1f s behind, skipping ahead", state["time"] - reader.pos)
+                emit(f"S\t{sid}")
                 reader.close()
                 reader = AudioReader(state["uri"], state["audio"], state["time"])
             if reader.pos >= state["time"] + state["lookahead"]:
@@ -470,6 +471,7 @@ def run():
                 if i + 1 < len(cues):
                     b = min(b, max(cues[i + 1][0], a + 0.1))
                 emit(f"C\t{sid}\t{int((start + a) * 1000)}\t{int((start + b) * 1000)}\t{text}")
+            emit(f"R\t{sid}")
         except Exception as e:
             log.exception("failed")
             emit(f"M\t{sid}\tWhisper Subtitles: {clean(e)[:120]}")

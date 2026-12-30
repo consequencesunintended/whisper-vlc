@@ -4,7 +4,7 @@
 
 local MODELS = { "tiny", "base", "small", "medium", "large-v3" }
 local TASKS = { "translate", "transcribe" }
-local dlg, status, model_dd, task_dd, lang_in, ahead_in, files_dd
+local dlg, status, model_dd, task_dd, lang_in, ahead_in, wait_box, files_dd
 local files, confirmed  -- downloaded models; the one whose deletion was asked once
 local gone = {}         -- models deleted since the panel opened
 local files_row = {}    -- widgets of the list, absent when nothing is downloaded
@@ -29,7 +29,7 @@ local function path(name)
 end
 
 local function load_settings()
-  local s = { enabled = "0", model = "small", task = "translate", language = "auto", lookahead = "5" }
+  local s = { enabled = "0", model = "small", task = "translate", language = "auto", lookahead = "5", wait = "1" }
   local f = open(path(), "r")
   if f then
     for k, v in (f:read("*a") or ""):gmatch("([%w_]+)=([^\r\n]*)") do s[k] = v end
@@ -51,7 +51,8 @@ local function save(enabled)
     .. "model=" .. MODELS[model_dd:get_value()] .. "\n"
     .. "task=" .. TASKS[task_dd:get_value()] .. "\n"
     .. "language=" .. (lang == "" and "auto" or lang) .. "\n"
-    .. "lookahead=" .. ahead .. "\n")
+    .. "lookahead=" .. ahead .. "\n"
+    .. "wait=" .. (wait_box:get_checked() and "1" or "0") .. "\n")
   f:close()
   status:set_text(enabled == "1" and "Subtitles are ON" or "Subtitles are OFF")
   return true
@@ -91,9 +92,9 @@ local function list_files()
   for _, w in ipairs(files_row) do dlg:del_widget(w) end
   files_row = {}
   if #files == 0 then return problem end
-  files_dd = dlg:add_dropdown(2, 5, 1, 1)
-  files_row = { files_dd, dlg:add_label("Downloaded models:", 1, 5, 1, 1),
-    dlg:add_button("Delete", delete_model, 2, 6, 1, 1) }
+  files_dd = dlg:add_dropdown(2, 6, 1, 1)
+  files_row = { files_dd, dlg:add_label("Downloaded models:", 1, 6, 1, 1),
+    dlg:add_button("Delete", delete_model, 2, 7, 1, 1) }
   for i, m in ipairs(files) do
     files_dd:add_value(string.format("%s (%d MB)", m[1], math.floor(m[2] / 1000000 + 0.5)), i)
   end
@@ -140,9 +141,10 @@ function activate()
   lang_in = dlg:add_text_input(s.language, 2, 3, 1, 1)
   dlg:add_label("Seconds to prepare ahead:", 1, 4, 1, 1)
   ahead_in = dlg:add_text_input(s.lookahead, 2, 4, 1, 1)
-  status = dlg:add_label(s.enabled == "1" and "Subtitles are ON" or "Subtitles are OFF", 1, 7, 2, 1)
-  dlg:add_button("Turn on / apply", turn_on, 1, 8, 1, 1)
-  dlg:add_button("Turn off", turn_off, 2, 8, 1, 1)
+  wait_box = dlg:add_check_box("Hold the video until its first subtitles are ready", s.wait ~= "0", 1, 5, 2, 1)
+  status = dlg:add_label(s.enabled == "1" and "Subtitles are ON" or "Subtitles are OFF", 1, 8, 2, 1)
+  dlg:add_button("Turn on / apply", turn_on, 1, 9, 1, 1)
+  dlg:add_button("Turn off", turn_off, 2, 9, 1, 1)
   confirmed, files_row, gone = nil, {}, {}
   local problem = list_files()
   if problem ~= "" then status:set_text("Not deleted: " .. problem) end

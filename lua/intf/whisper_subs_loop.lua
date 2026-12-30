@@ -74,10 +74,15 @@ local session, session_key, last_time = os.time(), nil, nil
 local cues, offset, tail = {}, 0, ""
 local message, helper_beat, helper_seen = nil, nil, -RESPAWN_TICKS
 local shown, shown_until, channel = nil, 0, nil
+local session_start = 0        -- the captions of a session run on from here...
+local gaps, ready = false, false -- ...unless the helper fell behind; first ones done?
+local hold = nil               -- "wanted", or the tick at which we paused the video
+local HOLD_TICKS = 100         -- never keep a video waiting longer than 20 s
 
-local function new_session()
+local function new_session(t)
   session = session + 1
-  cues, message = {}, nil
+  cues, message, gaps, ready = {}, nil, false, false
+  session_start = t or 0
 end
 
 local function write_state(uri, t, input)
@@ -95,6 +100,7 @@ local function write_state(uri, t, input)
 end
 
 -- cues.txt lines: C <session> <start ms> <end ms> <text> | M <session> <text>
+-- | R <session> (first captions done) | S <session> (skipped a part)
 local function read_cues()
   local f = open(DIR .. "cues.txt", "r")
   if not f then return end
@@ -114,6 +120,11 @@ local function read_cues()
       end
       sid, text = line:match("^M\t(%d+)\t(.*)")
       if sid and tonumber(sid) == session then message = text ~= "" and text or nil end
+      local kind
+      kind, sid = line:match("^([RS])\t(%d+)")
+      if sid and tonumber(sid) == session then
+        if kind == "R" then ready = true else gaps = true end
+      end
     end
     tail = data:sub(done)
   end
@@ -147,13 +158,50 @@ local function draw(text)
   end
 end
 
+-- Pauses a video that just started until its first captions are ready, so that
+-- the opening lines are not missed.
+local function wait_for_captions(input, t)
+  if hold == "wanted" then
+    if ready or t > 2 or settings.wait == "0" then
+      hold = nil
+    elseif vlc.object.vout() and vlc.playlist.status() == "playing" and vlc.var.get(input, "can-pause") then
+      vlc.playlist.pause()
+      hold = tick
+    end
+  elseif hold then
+    local paused = vlc.playlist.status() == "paused"
+    -- A download can take minutes, and an error does not go away by waiting.
+    local busy = not message or message:find("^Loading") or message:find("^Preparing")
+    if ready or not busy or tick - hold > HOLD_TICKS then
+      if paused then vlc.playlist.play() end
+      hold = nil
+    elseif not paused and tick - hold > 5 then
+      hold = nil  -- the viewer pressed play
+    end
+  end
+end
+
+-- VLC writes the file's name over the first captions. Hidden for this run of
+-- VLC only, while captions are on; the viewer's preferences are not touched.
+-- A video window that is already open keeps the choice it was opened with.
+local title
+local function show_title(on)
+  if title == on then return end
+  local playlist = vlc.object.playlist()
+  if title == nil then vlc.var.create(playlist, "video-title-show", on)
+  else vlc.var.set(playlist, "video-title-show", on) end
+  title = on
+end
+
 local function step()
   tick = tick + 1
+  if settings.enabled == "1" then show_title(false)
+  elseif title ~= nil then show_title(vlc.config.get("video-title-show") and true or false) end
   if tick % 5 == 0 then
     local old = settings
     settings = read_settings()
     for _, k in ipairs({ "model", "task", "language", "enabled" }) do
-      if old[k] ~= settings[k] then new_session() end
+      if old[k] ~= settings[k] then new_session(last_time) end
     end
     -- The settings panel wants a model deleted, which is the helper's job.
     if read_all("delete.txt") then watch_helper() end
@@ -162,26 +210,38 @@ local function step()
   local item = input and vlc.input.item()
   if settings.enabled ~= "1" or not item then
     draw(nil)
-    session_key = nil
+    if type(hold) == "number" and item and vlc.playlist.status() == "paused" then vlc.playlist.play() end
+    hold = nil
+    if item then session_key = nil end  -- turned off, rather than between two plays
     return
   end
   local t = vlc.var.get(input, "time") / 1000000
   local key = item:uri() .. "#" .. audio_index(input)
-  -- Seeking back within captions we already have needs no new session.
-  local jumped = last_time and (t > last_time + 3 or (t < last_time - 0.5 and not (cues[1] and t >= cues[1][1])))
-  if key ~= session_key or jumped then
+  local back = last_time and t < last_time - 0.5
+  if key ~= session_key or back then
+    -- The video output may be a new one, which knows nothing of what we drew.
+    if shown and channel then pcall(vlc.osd.channel_clear, channel) end
+    shown, channel = nil, nil
+  end
+  if key ~= session_key then
     session_key = key
-    new_session()
+    new_session(t)
+    hold = "wanted"
+  -- Going back, or playing again, within captions we already have needs no new session.
+  elseif (last_time and t > last_time + 3) or (back and (gaps or t < session_start)) then
+    new_session(t)
+    if t < 1 then hold = "wanted" end
   end
   last_time = t
   write_state(item:uri(), t, input)
   watch_helper()
   read_cues()
+  wait_for_captions(input, t)
   local text
   for i = #cues, 1, -1 do
     if t >= cues[i][1] and t < cues[i][2] then text = cues[i][3]; break end
   end
-  draw(text or message)
+  draw(text or message or (hold and hold ~= "wanted" and "Preparing subtitles..." or nil))
 end
 
 while not (vlc.misc.should_die and vlc.misc.should_die()) do

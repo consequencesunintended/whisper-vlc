@@ -52,6 +52,8 @@ that it works offline. If you close VLC meanwhile, the download finishes in the 
 - **Seconds to prepare ahead**: 5 by default. Whisper hears this much at a time,
   so 10 to 15 often translates better, but subtitles take longer to appear after
   you start or seek.
+- **Hold the video until its first subtitles are ready**: pauses for a few seconds at the
+  start, so that the opening lines are not missed. Press play to skip the wait.
 - **Downloaded models**: what is on your disk and its size. Pick one and click **Delete**
   twice to free the space. It is downloaded again if you ever switch back to it. This
   only shows once something has been downloaded.
@@ -59,7 +61,7 @@ that it works offline. If you close VLC meanwhile, the download finishes in the 
 ## Limits
 
 - Whisper translates **to English only**.
-- After starting or seeking, the first second or two may have no subtitles.
+- After seeking, the first few seconds may have no subtitles.
 - It reads the media a second time to look ahead, so live streams, discs and
   capture devices will not work. Local files do.
 - Snap and Flatpak versions of VLC are sandboxed and not supported.

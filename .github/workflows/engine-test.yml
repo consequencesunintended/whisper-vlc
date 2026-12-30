@@ -35,6 +35,10 @@ jobs:
           git fetch -q --depth 1 https://github.com/ggml-org/whisper.cpp "$WHISPER_CPP"
           git checkout -q FETCH_HEAD
           cp ../engine.cpp .
+          # Its speech detector uses 4 threads for tiny jobs, which then mostly wait for
+          # each other: 40 times slower when the processor has fewer free.
+          perl -pi -e '$n += s{(/\*\.n_thread\s+= \*/) 4,}{$1 1,}; END { die "not changed" if $n != 1 }' src/whisper.cpp
+          grep -n "/\*.n_thread " src/whisper.cpp
           printf '\nadd_executable(engine engine.cpp)\ntarget_link_libraries(engine PRIVATE whisper ggml)\ntarget_compile_features(engine PRIVATE cxx_std_17)\n' >> CMakeLists.txt
       - name: Get the Vulkan tools
         if: runner.os == 'Windows'

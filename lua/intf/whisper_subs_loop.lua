@@ -100,7 +100,8 @@ local function write_state(uri, t, input)
 end
 
 -- cues.txt lines: C <session> <start ms> <end ms> <text> | M <session> <text>
--- | R <session> (first captions done) | S <session> (skipped a part)
+-- | B <session> <start ms> (where its captions begin) | R <session> (first ones
+-- done) | S <session> (skipped a part)
 local function read_cues()
   local f = open(DIR .. "cues.txt", "r")
   if not f then return end
@@ -120,6 +121,8 @@ local function read_cues()
       end
       sid, text = line:match("^M\t(%d+)\t(.*)")
       if sid and tonumber(sid) == session then message = text ~= "" and text or nil end
+      sid, a = line:match("^B\t(%d+)\t(%d+)")
+      if sid and tonumber(sid) == session then session_start = a / 1000 end
       local kind
       kind, sid = line:match("^([RS])\t(%d+)")
       if sid and tonumber(sid) == session then

@@ -444,6 +444,7 @@ def run():
                 reader = AudioReader(state["uri"], state["audio"], state["time"])
                 session = sid
                 emit(f"M\t{sid}\t")
+                emit(f"B\t{sid}\t{int(state['time'] * 1000)}")
             if reader.eof and not len(reader.buf):
                 time.sleep(0.2)
                 continue

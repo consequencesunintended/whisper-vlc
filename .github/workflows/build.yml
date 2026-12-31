@@ -28,3 +28,9 @@ jobs:
       os: ${{ matrix.os }}
       label: ${{ matrix.label }}
       max_macos: ${{ matrix.max_macos }}
+    secrets:
+      APPLE_CERTIFICATES: ${{ secrets.APPLE_CERTIFICATES }}
+      APPLE_CERTIFICATES_PASSWORD: ${{ secrets.APPLE_CERTIFICATES_PASSWORD }}
+      APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+      APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+      APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}

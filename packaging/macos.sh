@@ -1,10 +1,35 @@
 #!/bin/bash
 # Turns dist/whisper-subs/ into dist/WhisperSubtitles-<version>-macOS-<label>.pkg
 # Usage: macos.sh <version> <label> <newest macOS it may require>
+# Signed and checked by Apple if SIGN=1, which needs keychain.sh and APPLE_API_KEY,
+# APPLE_API_KEY_ID and APPLE_API_ISSUER.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=$1 label=$2 allowed=$3 arch=$(uname -m)
 mkdir -p build/scripts
+
+# Apple wants its "hardened runtime" on every program. It is also on without
+# certificates, so that the tests always run with it.
+if [ "${SIGN:-}" = 1 ]; then
+  identity() { security find-identity -v | sed -n "s/.*\"\(Developer ID $1: .*\)\"/\1/p" | head -1; }
+  sign=(--sign "$(identity Application)" --timestamp)
+  sign_pkg=(--sign "$(identity Installer)" --timestamp)
+else
+  # A program may only load libraries of its own developer, and here there is none.
+  cat > build/unsigned.plist <<'X'
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict><key>com.apple.security.cs.disable-library-validation</key><true/></dict></plist>
+X
+  sign=(--sign - --timestamp=none --entitlements build/unsigned.plist)
+  sign_pkg=()
+fi
+sign() { codesign --force --options runtime "${sign[@]}" "$1" 2>&1 | grep -v "replacing existing signature" || true; codesign --verify --strict "$1"; }
+count=0
+while IFS= read -r -d '' f; do
+  if [[ $(file -b "$f") == Mach-O* ]]; then sign "$f"; count=$((count + 1)); fi
+done < <(find dist/whisper-subs -type f -print0)
+echo "Signed $count files"
+codesign -dvv dist/whisper-subs/whisper-subs 2>&1 | grep -E "flags|Authority|Timestamp|TeamIdentifier"
 
 # The oldest macOS that every bundled library supports.
 needs=$(find dist/whisper-subs -type f \( -name '*.so' -o -name '*.dylib' -o -name Python -o -name whisper-subs -o -name whisper-engine \) -print0 |
@@ -34,7 +59,7 @@ osacompile -o "$app" packaging/uninstaller/main.applescript
 cp packaging/uninstaller/remove.sh "$app/Contents/Resources/"
 plutil -replace CFBundleIdentifier -string io.github.consequencesunintended.whisper-vlc.uninstaller "$app/Contents/Info.plist"
 plutil -replace CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"
-codesign --force --sign - "$app"
+sign "$app"
 # Otherwise macOS may install it over a copy it finds elsewhere on the disk.
 pkgbuild --analyze --root build/apps build/apps.plist
 plutil -replace 0.BundleIsRelocatable -bool NO build/apps.plist
@@ -57,5 +82,21 @@ cat > build/distribution.xml <<X
 X
 mkdir -p build/resources
 echo "Restart VLC and play a video. Settings are in the menu VLC > Extensions > Whisper Subtitles. The first video downloads the Whisper model, which can take a few minutes. To remove it later, open Uninstall Whisper Subtitles in your Applications folder." > build/resources/done.txt
+pkg="dist/WhisperSubtitles-$version-macOS-$label.pkg"
 productbuild --distribution build/distribution.xml --package-path build --resources build/resources \
-  "dist/WhisperSubtitles-$version-macOS-$label.pkg"
+  ${sign_pkg[@]+"${sign_pkg[@]}"} "$pkg"
+
+if [ "${SIGN:-}" = 1 ]; then
+  key=$(mktemp)
+  trap 'rm -f "$key"' EXIT
+  printf '%s\n' "$APPLE_API_KEY" > "$key"
+  apple=(--key "$key" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER")
+  xcrun notarytool submit "$pkg" "${apple[@]}" --wait --timeout 40m --output-format json | tee build/apple.json || true
+  if [ "$(plutil -extract status raw build/apple.json)" != Accepted ]; then
+    xcrun notarytool log "$(plutil -extract id raw build/apple.json)" "${apple[@]}" || true
+    echo "::error::Apple did not approve the installer"
+    exit 1
+  fi
+  xcrun stapler staple "$pkg"
+  spctl --assess --type install -vv "$pkg"
+fi

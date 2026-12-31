@@ -7,7 +7,7 @@ version=$1 label=$2 allowed=$3 arch=$(uname -m)
 mkdir -p build/scripts
 
 # The oldest macOS that every bundled library supports.
-needs=$(find dist/whisper-subs -type f \( -name '*.so' -o -name '*.dylib' -o -name Python -o -name whisper-subs \) -print0 |
+needs=$(find dist/whisper-subs -type f \( -name '*.so' -o -name '*.dylib' -o -name Python -o -name whisper-subs -o -name whisper-engine \) -print0 |
   while IFS= read -r -d '' f; do
     v=$(otool -arch "$arch" -l "$f" | awk '/LC_BUILD_VERSION/{b=1} /LC_VERSION_MIN_MACOSX/{m=1} b&&$1=="minos"{print $2; exit} m&&$1=="version"{print $2; exit}')
     echo "${v:-0} $f"

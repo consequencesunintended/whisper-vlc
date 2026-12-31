@@ -102,11 +102,13 @@ def install():
     APP.mkdir(parents=True, exist_ok=True)
     shutil.copy2(HERE / "helper.py", APP / "helper.py")
     time.sleep(2)  # a helper still running sees the new file and exits
-    print("Installing Whisper (a few hundred MB)...", flush=True)
+    print("Installing Python libraries...", flush=True)
     venv.create(APP / "venv", with_pip=True)
     bindir = APP / "venv" / ("Scripts" if os.name == "nt" else "bin")
     python = bindir / ("python.exe" if os.name == "nt" else "python")
-    subprocess.run([python, "-m", "pip", "install", "-q", "-U", "faster-whisper"], check=True)
+    subprocess.run([python, "-m", "pip", "install", "-q", "-U", "av", "numpy", "huggingface-hub"], check=True)
+    print("Building the engine (needs git, CMake, a C++ compiler and the Vulkan SDK)...", flush=True)
+    subprocess.run([sys.executable, HERE / "engine/build.py", APP / "engine"], check=True)
     # pythonw has no console window
     run_with = bindir / "pythonw.exe" if os.name == "nt" else python
     register(run_with, APP / "helper.py")
@@ -123,8 +125,7 @@ def uninstall():
     shutil.rmtree(APP, ignore_errors=True)
     if APP.exists():
         print(f"Some files are still in use. Close VLC and delete {APP}")
-    print("Removed. Downloaded models stay in the Hugging Face cache "
-          "(~/.cache/huggingface).")
+    print("Removed. Downloaded models stay, unless they were deleted in the settings panel.")
 
 
 def packaged(action):

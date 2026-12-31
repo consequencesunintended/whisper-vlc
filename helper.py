@@ -1,14 +1,18 @@
 """Whisper Subtitles helper: started by the VLC loop script, not by hand.
 
 Reads state.txt (what VLC is playing and where), decodes the audio just ahead
-of playback, runs it through Whisper and appends timed lines to cues.txt.
+of playback, runs it through Whisper (engine/) and appends timed lines to cues.txt.
 Everything is local; the only download is the model, the first time it is used.
 Exits by itself once VLC stops updating state.txt.
 """
 import errno
 import logging
 import os
+import queue
+import re
+import shutil
 import signal
+import subprocess
 import sys
 import threading
 import time
@@ -22,18 +26,29 @@ import numpy as np
 # The models are public. A Hugging Face login saved on this computer is not needed,
 # and an expired one would make every download fail.
 os.environ["HF_HUB_DISABLE_IMPLICIT_TOKEN"] = "1"
-# These libraries would otherwise report usage to their makers. README.md promises not to.
+# It would otherwise report usage to its maker. README.md promises not to.
 os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
-os.environ["ORT_DISABLE_TELEMETRY"] = "1"
 
 FROZEN = getattr(sys, "frozen", False)  # built by packaging/, not run from source
 if FROZEN:
     import install
     DIR = install.APP
+    ENGINE = Path(sys._MEIPASS) / "engine"
 else:
     DIR = Path(__file__).resolve().parent
+    ENGINE = DIR / "engine"
 RATE = 16000
-MODELS = ("tiny", "base", "small", "medium", "large-v3")
+if os.name == "nt":
+    STORE = Path(os.environ["LOCALAPPDATA"]) / "WhisperSubtitles/models"
+elif sys.platform == "darwin":
+    STORE = Path.home() / "Library/Application Support/WhisperSubtitles/models"
+else:
+    STORE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "whisper-subtitles"
+REPO, REVISION = "ggerganov/whisper.cpp", "5359861c739e955e79d9a303bcbc70fb988958b1"
+# Compressed versions, which translate as well as the full ones. There is no q8 large-v3.
+MODELS = {"tiny": "ggml-tiny-q8_0.bin", "base": "ggml-base-q8_0.bin", "small": "ggml-small-q8_0.bin",
+          "medium": "ggml-medium-q8_0.bin", "large-v3": "ggml-large-v3-q5_0.bin"}
+OLD = "-old"  # marks models of version 1.6 and before, which used another engine
 IDLE_EXIT = 60  # seconds without a VLC update (pausing still updates)
 log = logging.getLogger("whisper_subs")
 
@@ -164,7 +179,6 @@ class LoadStatus:
 
     def __enter__(self):
         global loading
-        import faster_whisper.utils
         from tqdm import tqdm
         bars = self.bars
 
@@ -176,7 +190,7 @@ class LoadStatus:
                 if kwargs.get("unit") == "B":
                     bars.append(self)
 
-        faster_whisper.utils.disabled_tqdm = Bar
+        self.bar = Bar
         self.thread.start()
         loading = self
         return self
@@ -222,19 +236,16 @@ class LoadStatus:
 
 
 def remove_leftovers():
-    """Interrupted downloads cannot be resumed, only waste space. Recent ones
-    are left alone in case another program is busy with them."""
-    from huggingface_hub.constants import HF_HUB_CACHE
-    for f in Path(HF_HUB_CACHE).glob("models--*--faster-whisper-*/blobs/*.incomplete"):
+    """Interrupted downloads cannot be resumed, only waste space."""
+    for f in STORE.glob(".cache/huggingface/download/*.incomplete"):
         try:
-            if time.time() - f.stat().st_mtime > 3600:
-                f.unlink()
+            f.unlink()
         except OSError:
             pass
 
 
-def downloaded():
-    """The models on this computer: {name: its entry in the download library's cache}."""
+def old_models():
+    """What versions up to 1.6 downloaded: {name: its entry in the download library's cache}."""
     from huggingface_hub import scan_cache_dir
     from huggingface_hub.errors import CacheNotFound
     try:
@@ -242,23 +253,38 @@ def downloaded():
     except CacheNotFound:
         return None, {}
     repos = {r.repo_id: r for r in cache.repos if r.repo_type == "model"}
-    names = {name: repos.get(f"Systran/faster-whisper-{name}") for name in MODELS}
+    names = {name + OLD: repos.get(f"Systran/faster-whisper-{name}") for name in MODELS}
     return cache, {name: repo for name, repo in names.items() if repo}
+
+
+def downloaded():
+    """The models on this computer and their sizes."""
+    sizes = {name: (STORE / file).stat().st_size for name, file in MODELS.items() if (STORE / file).exists()}
+    return {**sizes, **{name: repo.size_on_disk for name, repo in old_models()[1].items()}}
 
 
 def list_models(error=""):
     """Writes models.txt, from which the settings panel fills its list."""
-    lines = [f"{name}={repo.size_on_disk}\n" for name, repo in downloaded()[1].items()]
+    lines = [f"{name}={size}\n" for name, size in downloaded().items()]
     (DIR / "models.txt").write_text("".join(lines) + f"error={clean(error)}\n", "utf-8")
 
 
 def delete_models(*names):
+    for name in names:
+        if name in MODELS:
+            (STORE / MODELS[name]).unlink(missing_ok=True)
+    if not any((STORE / file).exists() for file in MODELS.values()) and not loading:
+        shutil.rmtree(STORE, ignore_errors=True)
+        try:
+            STORE.parent.rmdir()  # only if it is empty
+        except OSError:
+            pass
     # The library must do it: the big files can live outside the model's folder.
-    cache, found = downloaded()
+    cache, found = old_models()
     revisions = [v.commit_hash for name in names if name in found for v in found[name].revisions]
     if revisions:
         cache.delete_revisions(*revisions).execute()
-    left = [name for name in names if name in downloaded()[1]]
+    left = [name for name in names if name in downloaded()]
     if left:
         raise OSError(f"{', '.join(left)} could not be deleted, a file may be in use")
     log.info("deleted %s", ", ".join(names))
@@ -278,7 +304,7 @@ def serve_panel(refresh):
         try:
             if fetching and fetching.name == name:
                 raise OSError(f"{name} is being loaded, try again when that is done")
-            if name in MODELS:
+            if name.removesuffix(OLD) in MODELS:
                 delete_models(name)
         except Exception as e:
             log.exception("could not delete %s", name)
@@ -313,22 +339,158 @@ def why(error):
     return " ".join(f"{type(chain[0]).__name__}: {chain[0]}".split())[:150]
 
 
-def load_model(name):
-    import ctranslate2
-    from faster_whisper import WhisperModel
-    import onnxruntime  # finds the speech; on Windows this is its only off switch
-    onnxruntime.disable_telemetry_events()
-    remove_leftovers()
-    if ctranslate2.get_cuda_device_count():
+class EngineError(Exception):
+    pass
+
+
+class Engine:
+    """One run of the program in engine/, which says at its top what to send it."""
+
+    def __init__(self, model, device):
+        self.device = device
+        self.limit = 30 if device >= 0 else 180  # seconds before an answer counts as stuck
+        threads = max(1, min(8, (os.cpu_count() or 4) - 1))
+        with open(DIR / "engine.log", "a", encoding="utf-8") as errors:
+            self.process = subprocess.Popen(
+                [ENGINE_PROGRAM, "run", model, ENGINE / "vad.bin", str(threads), str(device)],
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=errors, **ENGINE_OPTIONS)
+        self.lines = queue.Queue()
+        threading.Thread(target=self.listen, args=(self.process.stdout,), daemon=True).start()
+        self.answer("ready", 180)
+
+    def listen(self, stream):
+        for line in stream:
+            self.lines.put(line.decode("utf-8", "replace").rstrip("\r\n"))
+        self.lines.put(None)
+
+    def answer(self, last, limit):
+        end, lines = time.monotonic() + limit, []
+        while True:
+            try:
+                line = self.lines.get(timeout=max(0, end - time.monotonic()))
+            except queue.Empty:
+                self.close()
+                raise EngineError(f"no answer for {limit} s") from None
+            if line is None:
+                self.close()
+                raise EngineError(f"it stopped with code {self.process.returncode}")
+            if line == last:
+                return lines
+            lines.append(line.split("\t"))
+
+    def ask(self, language, task, pcm):
+        raw = (np.clip(pcm, -1, 1) * 32767).astype("<i2").tobytes()
         try:
-            model = WhisperModel(name, device="cuda", compute_type="auto")
-            list(model.transcribe(np.zeros(RATE, np.float32), language="en")[0])
-            log.info("using the GPU")
-            return model
-        except Exception as e:  # typically missing CUDA libraries
-            log.warning("GPU unusable, using the CPU: %s", e)
-    return WhisperModel(name, device="cpu", compute_type="int8",
-                        cpu_threads=max(1, min(8, (os.cpu_count() or 4) - 1)))
+            self.process.stdin.write(f"{language} {task} {len(raw) // 2}\n".encode() + raw)
+            self.process.stdin.flush()
+        except OSError:
+            pass  # it stopped, which answer() reports
+        return self.answer("E", self.limit)
+
+    def close(self):
+        self.process.kill()
+        self.process.wait()
+
+
+ENGINE_PROGRAM = ENGINE / ("whisper-engine.exe" if os.name == "nt" else "whisper-engine")
+ENGINE_OPTIONS = {
+    # Threads that wait must not keep the processor busy: VLC needs it too, and on a
+    # busy computer it makes each clip many times slower.
+    "env": {**os.environ, "OMP_WAIT_POLICY": "passive"},
+    **({"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}),
+}
+
+
+class Whisper:
+    """A loaded model, on whatever runs it best on this computer."""
+
+    def __init__(self, model):
+        self.model = model
+        self.engine = None
+        (DIR / "engine.log").write_text("")
+        self.start(self.graphics() + [-1])
+
+    @staticmethod
+    def graphics():
+        """Graphics devices worth trying, separate cards before built-in ones."""
+        try:
+            out = subprocess.run([ENGINE_PROGRAM, "list"], capture_output=True, timeout=60, **ENGINE_OPTIONS)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            log.warning("could not list the graphics devices: %s", e)
+            return []
+        found = [line.split("\t") for line in out.stdout.decode("utf-8", "replace").splitlines()]
+        log.info("graphics: %s", found or "none")
+        return [int(f[0]) for f in sorted(found, key=lambda f: f[1] != "separate")]
+
+    def start(self, devices):
+        """Drivers can crash, hang, be slow or give nonsense, so each one first gets
+        a clip whose words are known."""
+        self.engine = best = None
+        clip = np.fromfile(ENGINE / "check.raw", "<i2").astype(np.float32) / 32768
+        for device in devices:
+            name = "the processor" if device < 0 else f"graphics {device}"
+            try:
+                engine = Engine(self.model, device)
+                if device >= 0:
+                    engine.ask("en", "transcribe", clip)  # the first is slow: it prepares the card
+                began = time.monotonic()
+                text = clean(" ".join(line[-1] for line in engine.ask("en", "transcribe", clip)))
+            except EngineError as e:
+                log.warning("%s cannot be used: %s", name, e)
+                continue
+            took = time.monotonic() - began
+            log.info("%s: %.2f s for the check, %s", name, took, text)
+            if device >= 0 and "country" not in text.lower():
+                log.warning("%s gives wrong text", name)
+                engine.close()
+            elif best and best[0] <= took:
+                engine.close()
+            else:
+                if best:
+                    best[1].close()
+                best = took, engine
+                if took < 2.5:  # comfortably faster than the 8 s of speech in it
+                    break
+        if not best:
+            raise EngineError("Whisper does not run on this computer, see engine.log")
+        self.engine = best[1]
+        log.info("using %s", "the processor" if self.engine.device < 0 else f"graphics {self.engine.device}")
+
+    def ask(self, *request):
+        if not self.engine:
+            self.start([-1])
+        try:
+            return self.engine.ask(*request)
+        except EngineError as e:
+            log.warning("the engine failed, going on with the processor: %s", e)
+            self.start([-1])
+            return self.engine.ask(*request)
+
+    def close(self):
+        if self.engine:
+            self.engine.close()
+
+    def languages(self, pcm):
+        """How likely each language is, or nothing if nobody speaks."""
+        for line in self.ask("auto", "-", pcm):
+            return {code: float(p) for code, p in (x.split(":") for x in line[1:])}
+        return {}
+
+    def transcribe(self, pcm, task, language):
+        out = []
+        for _, start, end, silent, sure, text in self.ask(language, task, pcm):
+            # Whisper can get stuck: "and the car and the car and the car and..."
+            text = re.sub(r"(\b.{3,80}?)(?:\W+\1){2,}", r"\1", clean(text))
+            if text and not (float(silent) > 0.6 and float(sure) < -0.8):
+                out.append((int(start) / 1000, int(end) / 1000, text))
+        return out
+
+
+def load_model(name, bar):
+    from huggingface_hub import hf_hub_download
+    remove_leftovers()
+    # A fixed revision, so that this only goes online when the file is missing.
+    return Whisper(hf_hub_download(REPO, MODELS[name], revision=REVISION, local_dir=STORE, tqdm_class=bar))
 
 
 class Language:
@@ -338,29 +500,32 @@ class Language:
         self.source, self.fixed = source, fixed
         self.scores, self.clips = {}, 0
 
+    def best(self, probs):
+        pooled = {lang: self.scores.get(lang, 0) + probs.get(lang, 0) for lang in {*self.scores, *probs}}
+        return max(pooled, key=pooled.get)
+
     def add(self, probs):
-        for lang, p in probs or []:
+        best = self.best(probs)
+        for lang, p in probs.items():
             self.scores[lang] = self.scores.get(lang, 0) + p
         self.clips += 1
-        best = max(self.scores, key=self.scores.get)
         if self.clips >= 4 and self.scores[best] > 0.6 * self.clips:
             self.fixed = best
             log.info("language settled: %s", best)
-        return best
 
 
-def transcribe(model, pcm, state, language):
-    segments, info = model.transcribe(
-        pcm, task=state["task"], language=language, beam_size=2,
-        vad_filter=True, vad_parameters={"min_silence_duration_ms": 500},
-        temperature=(0.0, 0.4),  # fewer retries than the default, to stay on time
-        condition_on_previous_text=False, no_speech_threshold=0.6)
-    out = []
-    for s in segments:
-        text = clean(s.text)
-        if text and not (s.no_speech_prob > 0.6 and s.avg_logprob < -0.8):
-            out.append((s.start, s.end, text))
-    return out, info
+def transcribe(model, pcm, task, language):
+    """Returns the language and the timed lines."""
+    if language.fixed:
+        return language.fixed, model.transcribe(pcm, task, language.fixed)
+    probs = model.languages(pcm)
+    if not probs:
+        return "", []
+    best = language.best(probs)
+    cues = model.transcribe(pcm, task, best)
+    if cues:
+        language.add(probs)
+    return best, cues
 
 
 def lock():
@@ -425,10 +590,12 @@ def run():
         sid = state["session"]
         try:
             if state["model"] != model_name:
+                if model:
+                    model.close()
                 model = model_name = None
                 try:
                     with LoadStatus(state["model"], sid) as status:
-                        model = load_model(state["model"])
+                        model = load_model(state["model"], status.bar)
                 except Exception as e:
                     log.exception("could not load the model, trying again soon")
                     emit(f"M\t{status.session}\tCould not load Whisper model '{state['model']}'. {why(e)} Trying again...")
@@ -464,13 +631,9 @@ def run():
                 continue
             start, pcm = reader.take(max(5.0, state["lookahead"]))
             began = time.monotonic()
-            cues, info = transcribe(model, pcm, state, language.fixed)
-            if cues and not language.fixed:
-                best = language.add(info.all_language_probs)
-                if best != info.language:
-                    cues, info = transcribe(model, pcm, state, best)
+            spoken, cues = transcribe(model, pcm, state["task"], language)
             log.info("%.1f-%.1f s (playing %.1f) took %.1f s, %s: %s", start, reader.pos,
-                     state["time"], time.monotonic() - began, info.language, cues)
+                     state["time"], time.monotonic() - began, spoken or "no speech", cues)
             for i, (a, b, text) in enumerate(cues):
                 # Hold short lines long enough to read, but not over the next one.
                 b = max(b, a + min(4.0, 1.0 + len(text) / 20))
@@ -490,7 +653,7 @@ def main():
     sys.stderr = sys.stderr or open(os.devnull, "w")
     if FROZEN and len(sys.argv) > 1:
         if sys.argv[1] == "--delete-models":
-            return delete_models(*MODELS)
+            return delete_models(*MODELS, *(name + OLD for name in MODELS))
         install.packaged(sys.argv[1])
         if sys.argv[1] == "--install":
             list_models()
@@ -501,7 +664,6 @@ def main():
     keep = lock()  # noqa: F841 - held until exit
     logging.basicConfig(filename=DIR / "helper.log", filemode="w", level=logging.INFO,
                         encoding="utf-8", format="%(asctime)s %(message)s")
-    logging.getLogger("faster_whisper").setLevel(logging.WARNING)
     logging.getLogger("httpx").setLevel(logging.WARNING)
     (DIR / "cues.txt").write_text("")
     threading.Thread(target=heartbeat, daemon=True).start()

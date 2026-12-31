@@ -11,19 +11,9 @@ Texts that the packages do not carry themselves are kept in
 [packaging/licenses](packaging/licenses). VLC and the Whisper models are not included in the
 installers.
 
-## Not open source
-
-These come inside the official CTranslate2 package, the engine that runs Whisper.
-
-| Component | In | Terms |
-| --- | --- | --- |
-| Intel oneMKL (built into the CTranslate2 library) | Windows, Intel Mac | [Intel Simplified Software License](https://www.intel.com/content/www/us/en/developer/articles/license/end-user-license-agreement.html) |
-| Intel OpenMP runtime (`libiomp5`) | Windows, Intel Mac | [Intel's terms](https://www.intel.com/content/www/us/en/developer/articles/license/end-user-license-agreement.html) |
-| NVIDIA cuDNN loader (`cudnn64_9.dll`) | Windows | [NVIDIA cuDNN license](https://docs.nvidia.com/deeplearning/cudnn/latest/eula.html) |
-| NVIDIA CUDA runtime (built into the CTranslate2 library) | Windows | [NVIDIA CUDA license](https://docs.nvidia.com/cuda/eula/index.html) |
-
 The Windows installer also contains Microsoft's Visual C++ runtime, under
-[Microsoft's terms](https://visualstudio.microsoft.com/license-terms/).
+[Microsoft's terms](https://visualstudio.microsoft.com/license-terms/). It is the only part
+that is not open source.
 
 ## Audio decoding: FFmpeg and its libraries
 
@@ -62,15 +52,11 @@ All rights reserved.
 
 | Component | License | Text |
 | --- | --- | --- |
-| [CTranslate2](https://github.com/OpenNMT/CTranslate2) 4.9.5 | MIT | `ctranslate2` |
-| oneDNN 3.5.3 (Windows, Intel Mac) | Apache 2.0 | `onednn`, `onednn-third-party` |
-| Ruy (Apple silicon) | Apache 2.0 | `ruy` |
-| cpu_features | Apache 2.0 | `cpu_features` |
-| spdlog | MIT | `spdlog` |
-| NVIDIA CCCL and CUTLASS (Windows) | Apache 2.0 and others, BSD | `nvidia-cccl`, `nvidia-cutlass` |
-| [ONNX Runtime](https://github.com/microsoft/onnxruntime) | MIT | `onnxruntime`, and its notices in `python-packages` |
+| [whisper.cpp](https://github.com/ggml-org/whisper.cpp) 1.9.6 | MIT | `whisper.cpp` |
 | [Silero VAD](https://github.com/snakers4/silero-vad) model | MIT | `silero-vad` |
-| [Tokenizers](https://github.com/huggingface/tokenizers) | Apache 2.0 | `tokenizers` |
+
+The engine checks itself with a recording of John F. Kennedy's 1961 inaugural address, which
+is in the public domain.
 
 ## Python and its packages
 
@@ -80,10 +66,10 @@ texts are in `python-packages`; some of these are only used to build the install
 
 | License | Packages |
 | --- | --- |
-| MIT | altgraph, anyio, coloredlogs, faster-whisper, filelock, h11, humanfriendly, macholib, pefile, PyYAML, setuptools, truststore |
-| BSD | av, click, colorama, fsspec, httpcore2, httpx2, idna, mpmath, protobuf, pywin32-ctypes, sympy |
+| MIT | altgraph, anyio, filelock, h11, macholib, pefile, PyYAML, setuptools, truststore |
+| BSD | av, click, colorama, fsspec, httpcore2, httpx2, idna, pywin32-ctypes |
 | BSD and others | numpy, which includes OpenBLAS (listed in its text) |
-| Apache 2.0 | flatbuffers, hf-xet, huggingface-hub |
+| Apache 2.0 | hf-xet, huggingface-hub |
 | Apache 2.0 or BSD | packaging |
 | MPL 2.0 and MIT | tqdm ([source](https://github.com/tqdm/tqdm)) |
 | PSF | typing-extensions |

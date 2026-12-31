@@ -24,10 +24,10 @@ Type: filesandordirs; Name: "{app}\licenses"
 Source: "..\dist\whisper-subs\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Messages]
-FinishedLabelNoIcons=Restart VLC and play a video.%n%nSettings are in VLC under View > Whisper Subtitles. The first video downloads the Whisper model (about 480 MB).
+FinishedLabelNoIcons=Restart VLC and play a video.%n%nSettings are in VLC under View > Whisper Subtitles. The first video downloads the Whisper model (about 260 MB).
 
 [UninstallRun]
-Filename: "{sys}\taskkill.exe"; Parameters: "/f /im whisper-subs.exe"; Flags: runhidden; RunOnceId: "stop"
+Filename: "{sys}\taskkill.exe"; Parameters: "/f /im whisper-subs.exe /im whisper-engine.exe"; Flags: runhidden; RunOnceId: "stop"
 Filename: "{app}\whisper-subs.exe"; Parameters: "--uninstall"; RunOnceId: "unregister"
 
 [Code]
@@ -35,7 +35,7 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 var Code: Integer;
 begin
   { The helper outlives VLC by a minute and would keep its files locked. }
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im whisper-subs.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im whisper-subs.exe /im whisper-engine.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Result := '';
 end;
 

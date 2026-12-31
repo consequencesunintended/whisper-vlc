@@ -96,7 +96,7 @@ local function list_files()
   files_row = { files_dd, dlg:add_label("Downloaded models:", 1, 6, 1, 1),
     dlg:add_button("Delete", delete_model, 2, 7, 1, 1) }
   for i, m in ipairs(files) do
-    files_dd:add_value(string.format("%s (%d MB)", m[1], math.floor(m[2] / 1000000 + 0.5)), i)
+    files_dd:add_value(string.format("%s (%d MB)", m[1]:gsub("%-old$", ", old version"), math.floor(m[2] / 1000000 + 0.5)), i)
   end
   return problem
 end

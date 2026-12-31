@@ -1,4 +1,4 @@
-"""Bundles the helper, Python and Whisper into dist/whisper-subs/."""
+"""Bundles the helper, Python and the engine in build/engine into dist/whisper-subs/."""
 import os
 import re
 import shutil
@@ -12,10 +12,11 @@ ROOT = Path(__file__).resolve().parent.parent
 sep = os.pathsep
 subprocess.run([
     sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--onedir",
+    "--workpath", str(ROOT / "build/pyinstaller"),
     "--name", "whisper-subs", "--paths", str(ROOT),
     "--add-data", f"{ROOT / 'lua'}{sep}lua",
-    "--collect-all", "faster_whisper", "--collect-all", "ctranslate2",
-    "--collect-all", "av", "--collect-all", "onnxruntime",
+    "--add-data", f"{ROOT / 'build/engine'}{sep}engine",
+    "--collect-all", "av",
     # Optional for PyAV and only used for still images.
     "--exclude-module", "PIL",
     *(["--noconsole"] if os.name == "nt" else []),
@@ -27,6 +28,7 @@ out = ROOT / "dist/whisper-subs/licenses"
 shutil.copytree(ROOT / "packaging/licenses", out)
 for f in ("LICENSE", "THIRD_PARTY_LICENSES.md"):
     shutil.copy(ROOT / f, out)
+shutil.copy(ROOT / "build/engine/LICENSE.txt", out / "whisper.cpp.txt")
 python = [Path(sys.base_prefix) / "LICENSE.txt", Path(sysconfig.get_path("stdlib")) / "LICENSE.txt"]
 shutil.copy(next(f for f in python if f.exists()), out / "python.txt")
 missing = []

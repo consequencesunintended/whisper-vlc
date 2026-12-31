@@ -30,7 +30,7 @@ The installers are not code-signed, so your system will warn you the first time:
   down and choose **Open Anyway**.
 
 Then open VLC and play something. The first time, Whisper downloads its model (about
-480 MB for `small`, 145 MB for `base`), showing its progress on the video; after
+260 MB for `small`, 80 MB for `base`), showing its progress on the video; after
 that it works offline. If you close VLC meanwhile, the download finishes in the background.
 
 ### Uninstall
@@ -43,7 +43,8 @@ that it works offline. If you close VLC meanwhile, the download finishes in the 
 **View > Whisper Subtitles** (macOS: **VLC > Extensions**):
 
 - **Model**: `tiny`, `base`, `small` (default), `medium`, `large-v3`. Bigger is
-  more accurate and slower. An NVIDIA GPU is used if its CUDA libraries work.
+  more accurate and slower. It runs on your graphics card if that works well (NVIDIA, AMD
+  or Intel on Windows, Apple silicon on a Mac), and otherwise on the processor.
   Intel Macs start with `base`, a lighter model that is quicker but noticeably rougher.
   If yours keeps up, try `small`. Avoid `tiny` for translation unless nothing else keeps up.
 - **Task**: `translate` gives English. `transcribe` keeps the spoken language.
@@ -56,7 +57,8 @@ that it works offline. If you close VLC meanwhile, the download finishes in the 
   start, so that the opening lines are not missed. Press play to skip the wait.
 - **Downloaded models**: what is on your disk and its size. Pick one and click **Delete**
   twice to free the space. It is downloaded again if you ever switch back to it. This
-  only shows once something has been downloaded.
+  only shows once something has been downloaded. Entries marked **old version** are left
+  from version 1.6 and before, which used another engine; you can delete them.
 
 ## Limits
 
@@ -69,7 +71,7 @@ that it works offline. If you close VLC meanwhile, the download finishes in the 
 
 ## If something goes wrong
 
-Errors appear on the video. Details are in `helper.log`, in the `whisper_subs` folder:
+Errors appear on the video. Details are in `helper.log` and `engine.log`, in the `whisper_subs` folder:
 
 - Windows: `%APPDATA%\vlc\whisper_subs`
 - macOS: `~/Library/Application Support/org.videolan.vlc/whisper_subs`
@@ -84,8 +86,11 @@ VLC extensions cannot read audio or run on a timer, so there are three parts:
 - `lua/extensions/whisper_subs.lua`: the settings panel.
 - `lua/intf/whisper_subs_loop.lua`: runs inside VLC, reports the playback position
   and draws the subtitles. The installer enables it in VLC's settings file.
-- `helper.py`: decodes the audio ahead and runs Whisper. VLC starts it, and it
+- `helper.py`: decodes the audio ahead and has it translated. VLC starts it, and it
   exits about a minute after VLC closes.
+- `engine/`: runs Whisper, with [whisper.cpp](https://github.com/ggml-org/whisper.cpp).
+  A separate program, so that the helper can go on with the processor if a graphics
+  driver fails.
 
 ## Code signing policy
 
@@ -109,7 +114,7 @@ specifically requested by the user or the person installing or operating it.
 - The one thing it goes online for is the Whisper model you choose, downloaded from
   [Hugging Face](https://huggingface.co/privacy) the first time it is needed. Like any
   download, that shows them your IP address.
-- Usage reports built into the bundled libraries are turned off.
+- Usage reports built into the download library are turned off.
 
 ## Building
 
@@ -125,5 +130,5 @@ when that file is refreshed. Do that before a release, with the command at its t
 ## License
 
 [MIT](LICENSE) for the code in this repository. The installers also contain other
-people's software under its own terms, some of it GPL and some not open source: see
+people's software under its own terms, some of it GPL: see
 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

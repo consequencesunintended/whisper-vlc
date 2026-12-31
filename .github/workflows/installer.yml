@@ -43,10 +43,22 @@ jobs:
       - name: Install the locked libraries
         run: |
           pip install --require-hashes --no-deps --only-binary=:all: -r packaging/requirements.txt
+      - name: Get the Vulkan tools
+        if: runner.os == 'Windows'
+        run: |
+          choco install vulkan-sdk -y --no-progress | tail -3
+          sdk=$(ls -d /c/VulkanSDK/*/ | tail -1)
+          echo "VULKAN_SDK=$(cygpath -w "${sdk%/}")" >> "$GITHUB_ENV"
+          cygpath -w "${sdk}Bin" >> "$GITHUB_PATH"
+      - name: Build the engine
+        run: |
+          python engine/build.py build/engine
+          ls -la build/engine
       - name: Bundle
         run: |
           python packaging/build.py
           test ! -e dist/whisper-subs/_internal/PIL
+          du -sh dist/whisper-subs
 
       - name: Windows installer
         if: runner.os == 'Windows'
@@ -97,8 +109,8 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $hub = "$env:USERPROFILE\.cache\huggingface\hub"
-          function Big { (Get-ChildItem $hub -Recurse -File | Where-Object Length -gt 20MB | Measure-Object).Count }
+          $store = "$env:LOCALAPPDATA\WhisperSubtitles"
+          function Big { (Get-ChildItem $store -Recurse -File -ErrorAction SilentlyContinue | Where-Object Length -gt 20MB | Measure-Object).Count }
           if ((Big) -eq 0) { throw "no model to delete" }
           Get-Content "$env:APPDATA\vlc\whisper_subs\models.txt"
           # The helper is still running, so ask the way the settings panel does.
@@ -137,10 +149,10 @@ jobs:
           # (bash does not stop at a failing "! command", hence the function)
           none() { if "$@"; then echo "left behind"; exit 1; fi; }
           none grep -E '^(lua-intf|extraintf)=.*(whisper|luaintf)' "$HOME/Library/Preferences/org.videolan.vlc/vlcrc"
-          none ls -d ~/.cache/huggingface/hub/models--Systran--*
-          test -z "$(find ~/.cache/huggingface/hub -type f -size +20M)"
+          test -z "$(find "$HOME/Library/Application Support/WhisperSubtitles" -type f -size +20M)"
           none grep whisper-vlc <(pkgutil --pkgs)
           none pgrep -x whisper-subs
+          none pgrep -x whisper-engine
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()

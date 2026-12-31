@@ -1,0 +1,12 @@
+# Built by engine/build.py, which puts whisper.cpp in build/whisper.cpp first.
+cmake_minimum_required(VERSION 3.16)
+project(whisper-engine CXX C)
+set(CMAKE_CXX_STANDARD 17)
+set(WHISPER_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_SERVER OFF CACHE BOOL "" FORCE)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+add_subdirectory(${WHISPER_CPP} whisper.cpp)
+add_executable(whisper-engine engine.cpp)
+target_link_libraries(whisper-engine PRIVATE whisper ggml)

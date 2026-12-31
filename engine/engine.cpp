@@ -6,7 +6,8 @@
 //   whisper-engine run MODEL VAD THREADS DEVICE      DEVICE: -1 = processor
 //
 // "run" says "ready" once the model is loaded, then answers requests on stdin:
-//   <language> <translate|transcribe> <samples>\n followed by 16 bit 16 kHz mono audio.
+//   <language> <translate|transcribe> <full|short> <samples>\n followed by 16 bit 16 kHz
+//   mono audio. "short" is up to three times faster and translates a little worse.
 // The language "auto" only asks which language it is. Answer lines, tab separated:
 //   L <code>:<probability> ...                       for "auto", nothing if no speech
 //   S <start ms> <end ms> <no speech> <mean log probability> <text>
@@ -68,10 +69,10 @@ int main(int argc, char ** argv) {
     puts("ready");
     fflush(stdout);
 
-    char header[128], lang[16], task[16];
+    char header[128], lang[16], task[16], context[16];
     int count;
     while (fgets(header, sizeof header, stdin)) {
-        if (sscanf(header, "%15s %15s %d", lang, task, &count) != 3 || count < 0 || count > 60 * WHISPER_SAMPLE_RATE) return 4;
+        if (sscanf(header, "%15s %15s %15s %d", lang, task, context, &count) != 4 || count < 0 || count > 60 * WHISPER_SAMPLE_RATE) return 4;
         std::vector<int16_t> raw(count);
         if (fread(raw.data(), 2, count, stdin) != (size_t) count) return 4;
         std::vector<float> pcm(count);
@@ -110,8 +111,9 @@ int main(int argc, char ** argv) {
                 p.no_context = true;
                 p.suppress_nst = true;
                 p.print_progress = p.print_realtime = p.print_timestamps = p.print_special = false;
-                // Whisper always looks at 30 s, mostly silence here. Half a second is 25 steps.
-                p.audio_ctx = std::min(whisper_n_audio_ctx(ctx), std::max(512, (int) (seconds * 50) + 128));
+                // Whisper looks at 30 s, mostly silence here. It was made that way, but can
+                // do with less: a second is 50 steps.
+                if (!strcmp(context, "short")) p.audio_ctx = std::min(whisper_n_audio_ctx(ctx), std::max(512, (int) (seconds * 50) + 128));
                 p.temperature_inc = 0.6f; // one retry instead of five, and no endless
                 p.max_tokens = 30 + (int) (seconds * 12); // repetition, to stay on time
                 if (whisper_full(ctx, p, part.data(), (int) part.size())) return 5;

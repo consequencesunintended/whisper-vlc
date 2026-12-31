@@ -378,10 +378,10 @@ class Engine:
                 return lines
             lines.append(line.split("\t"))
 
-    def ask(self, language, task, pcm):
+    def ask(self, language, task, context, pcm):
         raw = (np.clip(pcm, -1, 1) * 32767).astype("<i2").tobytes()
         try:
-            self.process.stdin.write(f"{language} {task} {len(raw) // 2}\n".encode() + raw)
+            self.process.stdin.write(f"{language} {task} {context} {len(raw) // 2}\n".encode() + raw)
             self.process.stdin.flush()
         except OSError:
             pass  # it stopped, which answer() reports
@@ -403,6 +403,8 @@ ENGINE_OPTIONS = {
 
 class Whisper:
     """A loaded model, on whatever runs it best on this computer."""
+
+    COMFORTABLE = 2.5  # seconds for a clip: at least 5 s of speech, and VLC needs time too
 
     def __init__(self, model):
         self.model = model
@@ -432,9 +434,9 @@ class Whisper:
             try:
                 engine = Engine(self.model, device)
                 if device >= 0:
-                    engine.ask("en", "transcribe", clip)  # the first is slow: it prepares the card
+                    engine.ask("en", "transcribe", "full", clip)  # the first is slow: it prepares the card
                 began = time.monotonic()
-                text = clean(" ".join(line[-1] for line in engine.ask("en", "transcribe", clip)))
+                text = clean(" ".join(line[-1] for line in engine.ask("en", "transcribe", "full", clip)))
             except EngineError as e:
                 log.warning("%s cannot be used: %s", name, e)
                 continue
@@ -449,22 +451,26 @@ class Whisper:
                 if best:
                     best[1].close()
                 best = took, engine
-                if took < 2.5:  # comfortably faster than the 8 s of speech in it
+                if took < self.COMFORTABLE:
                     break
         if not best:
             raise EngineError("Whisper does not run on this computer, see engine.log")
         self.engine = best[1]
-        log.info("using %s", "the processor" if self.engine.device < 0 else f"graphics {self.engine.device}")
+        self.context = "full" if best[0] < self.COMFORTABLE else "short"
+        log.info("using %s, %s context", "the processor" if self.engine.device < 0 else f"graphics {self.engine.device}", self.context)
 
-    def ask(self, *request):
+    def hurry(self):
+        self.context = "short"
+
+    def ask(self, language, task, pcm):
         if not self.engine:
             self.start([-1])
         try:
-            return self.engine.ask(*request)
+            return self.engine.ask(language, task, self.context, pcm)
         except EngineError as e:
             log.warning("the engine failed, going on with the processor: %s", e)
             self.start([-1])
-            return self.engine.ask(*request)
+            return self.engine.ask(language, task, self.context, pcm)
 
     def close(self):
         if self.engine:
@@ -624,6 +630,7 @@ def run():
                 # Too slow to keep up: skip to now rather than caption the past.
                 log.warning("%.1f s behind, skipping ahead", state["time"] - reader.pos)
                 emit(f"S\t{sid}")
+                model.hurry()
                 reader.close()
                 reader = AudioReader(state["uri"], state["audio"], state["time"])
             if reader.pos >= state["time"] + state["lookahead"]:

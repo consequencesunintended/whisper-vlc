@@ -10,8 +10,8 @@ on run
 		end repeat
 
 		set models to ""
-		if (do shell script "ls -d ~/.cache/huggingface/hub/models--Systran--faster-whisper-* 2>/dev/null || true") is not "" then
-			set answer to button returned of (display dialog "Also delete the downloaded Whisper models?" & return & return & "They take up space, but another app on this Mac could be using them too." with title appTitle buttons {"Cancel", "Keep Models", "Delete Models"} default button "Delete Models" cancel button "Cancel")
+		if (do shell script "/bin/bash " & remover & " list-models") is not "" then
+			set answer to button returned of (display dialog "Also delete the downloaded Whisper models?" & return & return & "They take up space. Any left from version 1.6 or before could also be used by another app on this Mac." with title appTitle buttons {"Cancel", "Keep Models", "Delete Models"} default button "Delete Models" cancel button "Cancel")
 			if answer is "Delete Models" then set models to " models"
 		end if
 

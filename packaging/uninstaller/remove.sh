@@ -1,5 +1,6 @@
 #!/bin/bash
 # The work behind "Uninstall Whisper Subtitles.app".
+#   remove.sh list-models     print where downloaded models are, if there are any
 #   remove.sh user [models]   as the user: take it out of VLC
 #   remove.sh system <pid>    as root: delete the programs, and the app itself
 #                             once the process <pid> (the app) has ended
@@ -9,6 +10,11 @@ app="/Applications/Uninstall Whisper Subtitles.app"
 id=io.github.consequencesunintended.whisper-vlc
 
 case "$1" in
+list-models)
+  # The second place is that of version 1.6 and before.
+  ls -d "$HOME/Library/Application Support/WhisperSubtitles/models"/*.bin \
+    ~/.cache/huggingface/hub/models--Systran--faster-whisper-* 2>/dev/null || true
+  ;;
 user)
   # The helper stays around for a minute after VLC closes.
   pkill -x -U "$(id -u)" whisper-subs || true

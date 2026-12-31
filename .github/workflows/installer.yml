@@ -135,7 +135,9 @@ jobs:
           # The app finds its own process number like this.
           osascript -e 'do shell script "echo $PPID"' > ppid.txt & wait $!; test "$(cat ppid.txt)" = $!
           cp "$app/Contents/Resources/remove.sh" "$RUNNER_TEMP/"
+          test -n "$(bash "$RUNNER_TEMP/remove.sh" list-models)"
           bash "$RUNNER_TEMP/remove.sh" user models
+          test -z "$(bash "$RUNNER_TEMP/remove.sh" list-models)"
           sudo bash "$RUNNER_TEMP/remove.sh" system "$pid"
           test -e "$app" # still open
           kill "$pid"; sleep 4

@@ -59,15 +59,17 @@ jobs:
       - name: Get the Vulkan tools (Linux)
         if: runner.os == 'Linux'
         run: |
-          # Ubuntu's own are too old.
+          # Only the library to link with is from Ubuntu, whose other tools are too old.
+          sudo apt-get update -q && sudo apt-get install -y -q libvulkan-dev | tail -2
           curl -sSfL -o sdk.tar.xz "https://sdk.lunarg.com/sdk/download/$SDK/linux/vulkansdk-linux-x86_64-$SDK.tar.xz"
-          sha256sum sdk.tar.xz
+          echo "$SHA256  sdk.tar.xz" | sha256sum -c
           mkdir "$RUNNER_TEMP/vulkan" && tar -xJf sdk.tar.xz -C "$RUNNER_TEMP/vulkan" && rm sdk.tar.xz
           sdk="$RUNNER_TEMP/vulkan/$SDK/x86_64"
           { echo "VULKAN_SDK=$sdk"; echo "CMAKE_PREFIX_PATH=$sdk"; } >> "$GITHUB_ENV"
           echo "$sdk/bin" >> "$GITHUB_PATH"
         env:
           SDK: 1.4.370.0
+          SHA256: bb620dd5874ca198e07aebaff9a5824af6dc15074927dc93c43dc525bf42fdc4
       - name: Build the engine
         run: |
           python engine/build.py build/engine
@@ -141,8 +143,7 @@ jobs:
       - name: Install VLC and the extension (Linux)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q xvfb ./dist/vlc-whisper-*-Linux-x64.deb | tail -25
+          sudo apt-get install -y -q xvfb mesa-vulkan-drivers ./dist/vlc-whisper-*-Linux-x64.deb | tail -25
           cat ~/.local/share/vlc/whisper_subs/command.txt
           # A card simulated by the processor, to see that the graphics part loads.
           GGML_VK_VISIBLE_DEVICES=0 /usr/lib/vlc-whisper/_internal/engine/whisper-engine list | tee cards.txt

@@ -30,7 +30,7 @@ jobs:
         run: |
           passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs" --jq '.jobs[] | select(.conclusion == "success") | .name')
           echo "$passed"
-          for label in Windows Intel AppleSilicon; do
+          for label in Windows Linux Intel AppleSilicon; do
             if grep -qx "$label / build" <<< "$passed"; then
               gh run download "$RUN" --name "installer-$label" --dir installers
             fi

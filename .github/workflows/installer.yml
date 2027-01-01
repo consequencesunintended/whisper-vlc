@@ -11,7 +11,7 @@ on:
     inputs:
       os: { type: string, required: true }
       label: { type: string, required: true }
-      max_macos: { type: number, required: true } # 0 on Windows
+      max_macos: { type: number, required: true } # 0 elsewhere
 
 permissions: {}
 
@@ -56,10 +56,23 @@ jobs:
           sdk=$(ls -d /c/VulkanSDK/*/ | tail -1)
           echo "VULKAN_SDK=$(cygpath -w "${sdk%/}")" >> "$GITHUB_ENV"
           cygpath -w "${sdk}Bin" >> "$GITHUB_PATH"
+      - name: Get the Vulkan tools (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          # Ubuntu's own are too old.
+          curl -sSfL -o sdk.tar.xz "https://sdk.lunarg.com/sdk/download/$SDK/linux/vulkansdk-linux-x86_64-$SDK.tar.xz"
+          sha256sum sdk.tar.xz
+          mkdir "$RUNNER_TEMP/vulkan" && tar -xJf sdk.tar.xz -C "$RUNNER_TEMP/vulkan" && rm sdk.tar.xz
+          sdk="$RUNNER_TEMP/vulkan/$SDK/x86_64"
+          { echo "VULKAN_SDK=$sdk"; echo "CMAKE_PREFIX_PATH=$sdk"; } >> "$GITHUB_ENV"
+          echo "$sdk/bin" >> "$GITHUB_PATH"
+        env:
+          SDK: 1.4.370.0
       - name: Build the engine
         run: |
           python engine/build.py build/engine
           ls -la build/engine
+          if [ "$RUNNER_OS" = Linux ]; then test -e build/engine/libggml-vulkan.so; fi
       - name: Bundle
         run: |
           python packaging/build.py
@@ -74,6 +87,9 @@ jobs:
           if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress }
           & $iscc "/DVersion=$((Get-Content VERSION).Trim())" packaging\windows.iss
           exit $LASTEXITCODE
+      - name: Linux installer
+        if: runner.os == 'Linux'
+        run: NEWEST_GLIBC=2.35 packaging/linux.sh "$(cat VERSION)"
       - name: macOS installer
         if: runner.os == 'macOS'
         env:
@@ -101,6 +117,7 @@ jobs:
           path: |
             dist/*.exe
             dist/*.pkg
+            dist/*.deb
           if-no-files-found: error
 
       - name: Install VLC and the extension (Windows)
@@ -108,7 +125,7 @@ jobs:
         shell: pwsh
         run: |
           choco install vlc -y --no-progress
-          $p = Start-Process (Get-Item dist\WhisperSubtitles-*-Windows-x64.exe).FullName "/VERYSILENT /SUPPRESSMSGBOXES /LOG=setup.log" -PassThru -Wait
+          $p = Start-Process (Get-Item dist\vlc-whisper-*-Windows-x64.exe).FullName "/VERYSILENT /SUPPRESSMSGBOXES /LOG=setup.log" -PassThru -Wait
           Get-Content setup.log -Tail 15
           exit $p.ExitCode
       - name: Install VLC and the extension (macOS)
@@ -119,15 +136,27 @@ jobs:
           sudo xattr -dr com.apple.quarantine /Applications/VLC.app
           # Same for the album art question VLC asks on its first launch.
           defaults write org.videolan.vlc VLCFirstRun -date "2026-01-01 00:00:00 +0000"
-          sudo installer -pkg dist/WhisperSubtitles-*-macOS-*.pkg -target / -verbose
+          sudo installer -pkg dist/vlc-whisper-*-macOS-*.pkg -target / -verbose
+
+      - name: Install VLC and the extension (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb ./dist/vlc-whisper-*-Linux-x64.deb | tail -25
+          cat ~/.local/share/vlc/whisper_subs/command.txt
+          # A card simulated by the processor, to see that the graphics part loads.
+          GGML_VK_VISIBLE_DEVICES=0 /usr/lib/vlc-whisper/_internal/engine/whisper-engine list | tee cards.txt
+          grep -q llvmpipe cards.txt
 
       - name: Play a Spanish video in VLC
         run: |
           # For screenshots. Installed only now so that it stays out of the installer.
-          if [ "$RUNNER_OS" = Windows ]; then pip install pillow; fi
+          if [ "$RUNNER_OS" != macOS ]; then pip install pillow; fi
           if [ "$RUNNER_OS" = Windows ]; then vlc="C:/Program Files/VideoLAN/VLC/vlc.exe"
+          elif [ "$RUNNER_OS" = Linux ]; then vlc=/usr/bin/vlc; screen="xvfb-run -a -s '-screen 0 1280x800x24'"
           else vlc=/Applications/VLC.app/Contents/MacOS/VLC; fi
-          PYTHONUTF8=1 python tests/e2e.py "$vlc"
+          export PYTHONUTF8=1
+          eval "${screen:-}" 'python tests/e2e.py "$vlc"'
       - name: Uninstall (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -145,6 +174,20 @@ jobs:
           Start-Sleep 5
           if (Test-Path "$env:APPDATA\vlc\whisper_subs") { throw "left behind" }
           if (Test-Path "$env:LOCALAPPDATA\Programs\WhisperSubtitles\whisper-subs.exe") { throw "left behind" }
+      - name: Uninstall (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          none() { if "$@"; then echo "left behind"; exit 1; fi; }
+          test -n "$(find ~/.cache/whisper-subtitles -size +20M)"
+          vlc-whisper --delete-models
+          none test -e ~/.cache/whisper-subtitles
+          sudo apt-get remove -y -q vlc-whisper | tail -3
+          none test -e /usr/lib/vlc-whisper
+          none test -e ~/.local/share/vlc/whisper_subs
+          none test -e ~/.local/share/vlc/lua/extensions/whisper_subs.lua
+          none grep -E '^(lua-intf|extraintf)=.*(whisper|luaintf)' ~/.config/vlc/vlcrc
+          none pgrep -x whisper-subs
+          none pgrep -x whisper-engine
       - name: Uninstall (macOS)
         if: runner.os == 'macOS'
         run: |

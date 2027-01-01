@@ -1,5 +1,5 @@
 #!/bin/bash
-# Turns dist/whisper-subs/ into dist/WhisperSubtitles-<version>-macOS-<label>.pkg
+# Turns dist/whisper-subs/ into dist/vlc-whisper-<version>-macOS-<label>.pkg
 # Usage: macos.sh <version> <label> <newest macOS it may require>
 # Signed and checked by Apple if SIGN=1, which needs keychain.sh and APPLE_API_KEY,
 # APPLE_API_KEY_ID and APPLE_API_ISSUER.
@@ -82,7 +82,7 @@ cat > build/distribution.xml <<X
 X
 mkdir -p build/resources
 echo "Restart VLC and play a video. Settings are in the menu VLC > Extensions > Whisper Subtitles. The first video downloads the Whisper model, which can take a few minutes. To remove it later, open Uninstall Whisper Subtitles in your Applications folder." > build/resources/done.txt
-pkg="dist/WhisperSubtitles-$version-macOS-$label.pkg"
+pkg="dist/vlc-whisper-$version-macOS-$label.pkg"
 productbuild --distribution build/distribution.xml --package-path build --resources build/resources \
   ${sign_pkg[@]+"${sign_pkg[@]}"} "$pkg"
 

@@ -393,10 +393,14 @@ class Engine:
 
 
 ENGINE_PROGRAM = ENGINE / ("whisper-engine.exe" if os.name == "nt" else "whisper-engine")
+# Threads that wait must not keep the processor busy: VLC needs it too, and on a
+# busy computer it makes each clip many times slower.
+ENGINE_ENV = {**os.environ, "OMP_WAIT_POLICY": "passive"}
+if FROZEN and sys.platform == "linux":
+    # Points to our own libraries, which can be too old for the graphics drivers.
+    ENGINE_ENV.pop("LD_LIBRARY_PATH", None)
 ENGINE_OPTIONS = {
-    # Threads that wait must not keep the processor busy: VLC needs it too, and on a
-    # busy computer it makes each clip many times slower.
-    "env": {**os.environ, "OMP_WAIT_POLICY": "passive"},
+    "env": ENGINE_ENV,
     **({"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}),
 }
 

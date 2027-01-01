@@ -4,6 +4,8 @@ Live translated subtitles in VLC. While a video plays, the next few seconds of
 audio are run through Whisper **on your own computer** and shown as English
 subtitles, on time with the speech.
 
+This is not an official VideoLAN project.
+
 ![image](https://github.com/user-attachments/assets/6600532c-d65a-480a-ade3-4e43053c10e0)
 
 ![image](https://github.com/user-attachments/assets/86d6626c-b824-4f4c-9e3f-b27e65baf02b)
@@ -16,9 +18,10 @@ and open it:
 
 | Computer | File |
 | --- | --- |
-| Windows PC (64-bit, Intel or AMD) | `WhisperSubtitles-<version>-Windows-x64.exe` |
-| Mac with an M1, M2, M3 or later chip (Apple silicon) | `WhisperSubtitles-<version>-macOS-AppleSilicon.pkg` |
-| Mac with an Intel chip (macOS 12 or later) | `WhisperSubtitles-<version>-macOS-Intel.pkg` |
+| Windows PC (64-bit, Intel or AMD) | `vlc-whisper-<version>-Windows-x64.exe` |
+| Mac with an M1, M2, M3 or later chip (Apple silicon) | `vlc-whisper-<version>-macOS-AppleSilicon.pkg` |
+| Mac with an Intel chip (macOS 12 or later) | `vlc-whisper-<version>-macOS-Intel.pkg` |
+| Ubuntu 22.04, Debian 12, Linux Mint 21 or later (64-bit, Intel or AMD) | `vlc-whisper-<version>-Linux-x64.deb` |
 
 Not sure which Mac you have? Open the Apple menu > **About This Mac**: it says either
 **Chip: Apple M...** or **Processor: ... Intel**.
@@ -29,6 +32,11 @@ It is added to the same release when it is done.
 The Mac installers are signed and checked by Apple. The Windows one is not signed yet, so
 Windows will warn you: choose **More info**, then **Run anyway**.
 
+On Linux, if opening the file does not offer to install it, run
+`sudo apt install ./vlc-whisper-*-Linux-x64.deb` in the folder it is in. It uses the
+system's own VLC, which it adds if needed, not the Snap or Flatpak one. Other people on
+the same computer can add it to their VLC with the command `vlc-whisper`.
+
 Then open VLC and play something. The first time, Whisper downloads its model (about
 260 MB for `small`, 80 MB for `base`), showing its progress on the video; after
 that it works offline. If you close VLC meanwhile, the download finishes in the background.
@@ -37,6 +45,8 @@ that it works offline. If you close VLC meanwhile, the download finishes in the 
 
 - **Windows**: Settings > Apps > Whisper Subtitles for VLC.
 - **macOS**: open **Uninstall Whisper Subtitles** in your Applications folder.
+- **Linux**: `sudo apt remove vlc-whisper`. To delete the models too, first run
+  `vlc-whisper --delete-models`.
 
 ## Settings
 
@@ -44,7 +54,7 @@ that it works offline. If you close VLC meanwhile, the download finishes in the 
 
 - **Model**: `tiny`, `base`, `small` (default), `medium`, `large-v3`. Bigger is
   more accurate and slower. It runs on your graphics card if that works well (NVIDIA, AMD
-  or Intel on Windows, Apple silicon on a Mac), and otherwise on the processor.
+  or Intel on Windows and Linux, Apple silicon on a Mac), and otherwise on the processor.
   Intel Macs start with `base`, a lighter model that is quicker but noticeably rougher.
   If yours keeps up, try `small`. Avoid `tiny` for translation unless nothing else keeps up.
 - **Task**: `translate` gives English. `transcribe` keeps the spoken language.
@@ -114,6 +124,7 @@ This program will not transfer any information to other networked systems unless
 specifically requested by the user or the person installing or operating it.
 
 - Your videos, their audio and the subtitles stay on your computer.
+- The sound is read from the video file itself. The microphone is not used.
 - The one thing it goes online for is the Whisper model you choose, downloaded from
   [Hugging Face](https://huggingface.co/privacy) the first time it is needed. Like any
   download, that shows them your IP address.

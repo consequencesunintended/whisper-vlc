@@ -19,6 +19,8 @@ jobs:
       matrix:
         include:
           - { os: windows-2022, label: Windows, max_macos: 0 }
+          # The oldest Ubuntu there is here, so that it runs on that and everything newer.
+          - { os: ubuntu-22.04, label: Linux, max_macos: 0 }
           - { os: macos-15, label: AppleSilicon, max_macos: 15 }
           - { os: macos-15-intel, label: Intel, max_macos: 12 }
     uses: ./.github/workflows/installer.yml

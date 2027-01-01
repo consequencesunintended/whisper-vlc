@@ -129,7 +129,7 @@ def uninstall():
 
 
 def packaged(action):
-    """Called by the Windows and macOS installers, which carry their own Python."""
+    """Called by the installers, which carry their own Python."""
     try:
         if action == "--install":
             register(sys.executable)

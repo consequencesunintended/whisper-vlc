@@ -6,6 +6,7 @@ the program, in its `licenses` folder:
 
 - Windows: `%LOCALAPPDATA%\Programs\WhisperSubtitles\licenses`
 - macOS: `/Library/Application Support/WhisperSubtitles/licenses`
+- Linux: `/usr/lib/vlc-whisper/licenses`
 
 Texts that the packages do not carry themselves are kept in
 [packaging/licenses](packaging/licenses). VLC and the Whisper models are not included in the
@@ -41,8 +42,15 @@ covered by the GPL.
 | FreeType 2.15.0 | FreeType License | `freetype` | [freetype-2.15.0.tar.xz](https://download.savannah.gnu.org/releases/freetype/freetype-2.15.0.tar.xz) |
 | HarfBuzz 15.2.0 | MIT (old style) | `harfbuzz` | [harfbuzz-15.2.0.tar.xz](https://github.com/harfbuzz/harfbuzz/releases/download/15.2.0/harfbuzz-15.2.0.tar.xz) |
 | libunibreak 8.0.1 | zlib | `libunibreak` | [libunibreak-8.0.1.tar.gz](https://github.com/adah1972/libunibreak/releases/download/libunibreak_8_0_1/libunibreak-8.0.1.tar.gz) |
-| Intel VPL 2.17.0 (Windows) | MIT | `libvpl` | [v2.17.0](https://github.com/intel/libvpl/archive/refs/tags/v2.17.0.tar.gz) |
+| Intel VPL 2.17.0 (Windows, Linux) | MIT | `libvpl` | [v2.17.0](https://github.com/intel/libvpl/archive/refs/tags/v2.17.0.tar.gz) |
 | zlib (Windows) | zlib | `zlib` | [zlib](https://github.com/madler/zlib) |
+| GnuTLS 3.8.14 (Linux) | LGPL 2.1 or later | `LGPL-2.1` | [gnutls-3.8.14.tar.xz](https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.14.tar.xz) |
+| Nettle 4.0 (Linux) | LGPL 3 or GPL 2, or later | `LGPL-3.0`, `GPL-2.0` | [nettle-4.0.tar.gz](https://ftp.gnu.org/gnu/nettle/nettle-4.0.tar.gz) |
+| GMP 6.3.0 (Linux) | LGPL 3 or GPL 2, or later | `LGPL-3.0`, `GPL-2.0` | [gmp-6.3.0.tar.xz](https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz) |
+| libunistring 1.5 (Linux) | LGPL 3 or GPL 2, or later | `LGPL-3.0`, `GPL-2.0` | [libunistring-1.5.tar.gz](https://ftp.gnu.org/gnu/libunistring/libunistring-1.5.tar.gz) |
+| GNU Libtasn1 4.21.0 (Linux) | LGPL 2.1 or later | `LGPL-2.1` | [libtasn1-4.21.0.tar.gz](https://ftp.gnu.org/gnu/libtasn1/libtasn1-4.21.0.tar.gz) |
+| ALSA library 1.2.16.1 (Linux) | LGPL 2.1 or later | `LGPL-2.1` | [alsa-lib-1.2.16.1.tar.bz2](https://www.alsa-project.org/files/pub/lib/alsa-lib-1.2.16.1.tar.bz2) |
+| libdrm, libxcb, libXau (Linux) | MIT | `libdrm`, `libxcb`, `libxau` | [libdrm](https://gitlab.freedesktop.org/mesa/drm), [X.Org](https://www.x.org/releases/individual/lib/) |
 | winpthreads (Windows) | MIT and BSD | `winpthreads` | [mingw-w64](https://github.com/mingw-w64/mingw-w64) |
 
 Portions of this software are copyright The FreeType Project (https://freetype.org).
@@ -74,6 +82,9 @@ texts are in `python-packages`; some of these are only used to build the install
 | MPL 2.0 and MIT | tqdm ([source](https://github.com/tqdm/tqdm)) |
 | PSF | typing-extensions |
 | GPL 2 or later, with an exception for bundled programs | PyInstaller, pyinstaller-hooks-contrib |
+
+On Linux, Python also brings a few libraries from Ubuntu, such as OpenSSL and SQLite. Their
+texts are in `system`.
 
 ## Installer
 

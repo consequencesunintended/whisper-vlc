@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+program=/usr/lib/vlc-whisper/whisper-subs
+# The helper outlives VLC by a minute.
+pkill -x whisper-subs || true
+pkill -x whisper-engine || true
+[ "$1" = remove ] || exit 0
+getent passwd | while IFS=: read -r name _ uid _ _ home _; do
+  [ "$uid" -ge 1000 ] && [ "$uid" -lt 60000 ] || continue
+  grep -qsxF "$program" "$home/.local/share/vlc/whisper_subs/command.txt" || continue
+  runuser -u "$name" -- env -i HOME="$home" USER="$name" LANG=C.UTF-8 PATH=/usr/bin:/bin "$program" --uninstall </dev/null || true
+done

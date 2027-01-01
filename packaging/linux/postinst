@@ -1,0 +1,22 @@
+#!/bin/sh
+# VLC keeps its settings per person, so add the extension for everyone who is
+# logged in, and update it for everyone who already has it.
+set -e
+[ "$1" = configure ] || exit 0
+program=/usr/lib/vlc-whisper/whisper-subs
+now=" $SUDO_USER $(id -un "${PKEXEC_UID:-0}" 2>/dev/null || true) $(loginctl list-users --no-legend 2>/dev/null | awk '{printf "%s ", $2}' || true) "
+
+getent passwd | while IFS=: read -r name _ uid _ _ home _; do
+  [ "$uid" -ge 1000 ] && [ "$uid" -lt 60000 ] && [ -d "$home" ] || continue
+  case "$now" in
+    *" $name "*) ;;
+    *) grep -qsxF "$program" "$home/.local/share/vlc/whisper_subs/command.txt" || continue ;;
+  esac
+  runuser -u "$name" -- env -i HOME="$home" USER="$name" LANG=C.UTF-8 PATH=/usr/bin:/bin "$program" --install </dev/null ||
+    echo "Whisper Subtitles could not be added to the VLC of $name."
+done
+echo "Whisper Subtitles: restart VLC and play a video. Settings are under View > Whisper Subtitles."
+echo "Other people on this computer can add it to their VLC with the command: vlc-whisper"
+if [ -e /snap/bin/vlc ] || [ -d /var/lib/flatpak/app/org.videolan.VLC ]; then
+  echo "This computer also has VLC as a Snap or Flatpak, where it does not work. Open the other VLC."
+fi

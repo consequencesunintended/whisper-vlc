@@ -20,6 +20,8 @@ subprocess.run([
     # Optional for PyAV and only used for still images.
     "--exclude-module", "PIL",
     *(["--noconsole"] if os.name == "nt" else []),
+    # Its library is under the GPL, and nothing here needs it.
+    *(["--exclude-module", "readline"] if sys.platform == "linux" else []),
     str(ROOT / "helper.py"),
 ], check=True, cwd=ROOT)
 
@@ -31,6 +33,23 @@ for f in ("LICENSE", "THIRD_PARTY_LICENSES.md"):
 shutil.copy(ROOT / "build/engine/LICENSE.txt", out / "whisper.cpp.txt")
 python = [Path(sys.base_prefix) / "LICENSE.txt", Path(sysconfig.get_path("stdlib")) / "LICENSE.txt"]
 shutil.copy(next(f for f in python if f.exists()), out / "python.txt")
+if sys.platform == "linux":
+    inside = ROOT / "dist/whisper-subs/_internal"
+    # The engine's libraries are in engine/. The rest must be those of the computer
+    # it runs on: graphics drivers and the C library do not work with older ones.
+    for f in inside.iterdir():
+        if re.match(r"lib(whisper|ggml.*|vulkan|gomp|mvec|stdc\+\+|gcc_s)\.so", f.name):
+            f.unlink()
+    for f in inside.glob("lib*.so*"):
+        if f.is_symlink() or f.name.startswith("libpy"):
+            continue
+        # From the system this is built on, whose packages carry their licenses.
+        found = subprocess.run(["dpkg", "-S", f"*/{f.name}"], capture_output=True, text=True).stdout
+        package = found.split(":")[0]
+        if not package:
+            sys.exit(f"No license text for {f.name}")
+        (out / "system").mkdir(exist_ok=True)
+        shutil.copy(f"/usr/share/doc/{package}/copyright", out / "system" / f"{package}.txt")
 missing = []
 for name in re.findall(r"^([\w.-]+)==", (ROOT / "packaging/requirements.txt").read_text(), re.M):
     try:

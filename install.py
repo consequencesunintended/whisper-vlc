@@ -98,6 +98,11 @@ def register(*command):
         settings.write_text(f"enabled=1\nmodel={'base' if old_mac else 'small'}\ntask=translate\nlanguage=auto\nlookahead=5\n")
 
 
+def set_model(name):
+    settings = APP / "settings.txt"
+    settings.write_text(re.sub(r"(?m)^model=.*$", f"model={name}", settings.read_text("utf-8")), "utf-8")
+
+
 def install():
     APP.mkdir(parents=True, exist_ok=True)
     shutil.copy2(HERE / "helper.py", APP / "helper.py")

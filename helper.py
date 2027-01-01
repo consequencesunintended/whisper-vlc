@@ -8,6 +8,7 @@ Exits by itself once VLC stops updating state.txt.
 import errno
 import logging
 import os
+import platform
 import queue
 import re
 import shutil
@@ -51,6 +52,9 @@ REPO, REVISION = "ggerganov/whisper.cpp", "5359861c739e955e79d9a303bcbc70fb98895
 # Compressed versions, which translate as well as the full ones. There is no q8 large-v3.
 MODELS = {"tiny": "ggml-tiny-q8_0.bin", "base": "ggml-base-q8_0.bin", "small": "ggml-small-q8_0.bin",
           "medium": "ggml-medium-q8_0.bin", "large-v3": "ggml-large-v3-q5_0.bin"}
+# Intel Macs are 2020 or older, and "small" is too slow for many of them.
+DEFAULT = "base" if sys.platform == "darwin" and platform.machine() == "x86_64" else "small"
+MEGABYTES = {"small": 264, "medium": 823, "large-v3": 1081}  # those worth recommending
 OLD = "-old"  # marks models of version 1.6 and before, which used another engine
 IDLE_EXIT = 60  # seconds without a VLC update (pausing still updates)
 log = logging.getLogger("whisper_subs")
@@ -82,6 +86,21 @@ def emit(line):
 
 def clean(text):
     return " ".join(str(text).split())
+
+
+def read_pairs(name):
+    try:
+        text = (DIR / name).read_text("utf-8", "replace")
+    except OSError:
+        return {}
+    return dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
+
+
+def write_speed(**changes):
+    """speed.txt: model=<the best this computer can run>, size=<its MB> and, if the
+    viewer should hear of it, hint=next (during the next video) or hint=now."""
+    pairs = {**read_pairs("speed.txt"), **changes}
+    (DIR / "speed.txt").write_text("".join(f"{k}={v}\n" for k, v in pairs.items() if v), "utf-8")
 
 
 def media_path(uri):
@@ -162,7 +181,7 @@ class AudioReader:
         self.box.close()
 
 
-loading = None  # the LoadStatus while a model is being fetched
+loading = []  # the LoadStatus of each model being fetched
 loaded = ""  # name of the model in use
 
 
@@ -171,7 +190,7 @@ class LoadStatus:
 
     STALLED = 15  # seconds without new data before saying so
 
-    def __init__(self, name, session):
+    def __init__(self, name, session=None):  # without a session it shows nothing
         self.name, self.session = name, session
         self.bars = []
         self.shown = None
@@ -181,7 +200,6 @@ class LoadStatus:
         self.thread = threading.Thread(target=self.loop, daemon=True)
 
     def __enter__(self):
-        global loading
         from tqdm import tqdm
         bars = self.bars
 
@@ -195,15 +213,15 @@ class LoadStatus:
 
         self.bar = Bar
         self.thread.start()
-        loading = self
+        loading.append(self)
         return self
 
     def __exit__(self, *_):
-        global loading
-        loading = None
+        loading.remove(self)
         self.stop.set()
         self.thread.join()
-        emit(f"M\t{self.session}\t")
+        if self.session is not None:
+            emit(f"M\t{self.session}\t")
 
     def downloading(self):
         """Whether data is still coming in."""
@@ -224,11 +242,14 @@ class LoadStatus:
         return text
 
     def show(self):
+        text = self.text()
+        if self.session is None:
+            return
         # Skipping around the video starts a new session, which begins blank.
         state = read_state()
         if state:
             self.session = state["session"]
-        line = f"M\t{self.session}\t{self.text()}"
+        line = f"M\t{self.session}\t{text}"
         if line != self.shown:
             emit(line)
             self.shown = line
@@ -252,6 +273,8 @@ def move_models():
 
 def remove_leftovers():
     """Interrupted downloads cannot be resumed, only waste space."""
+    if loading and any(status.session is None for status in loading):
+        return  # one is still going on
     for f in STORE.glob(".cache/huggingface/download/*.incomplete"):
         try:
             f.unlink()
@@ -315,9 +338,8 @@ def serve_panel(refresh):
         names = taken.read_text("utf-8").split()
         taken.unlink()
     for name in names:
-        fetching = loading
         try:
-            if fetching and fetching.name == name:
+            if any(status.name == name for status in list(loading)):
                 raise OSError(f"{name} is being loaded, try again when that is done")
             if name.removesuffix(OLD) in MODELS:
                 delete_models(name)
@@ -364,10 +386,9 @@ class Engine:
     def __init__(self, model, device):
         self.device = device
         self.limit = 30 if device >= 0 else 180  # seconds before an answer counts as stuck
-        threads = max(1, min(8, (os.cpu_count() or 4) - 1))
         with open(DIR / "engine.log", "a", encoding="utf-8") as errors:
             self.process = subprocess.Popen(
-                [ENGINE_PROGRAM, "run", model, ENGINE / "vad.bin", str(threads), str(device)],
+                [ENGINE_PROGRAM, "run", model, ENGINE / "vad.bin", str(THREADS), str(device)],
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=errors, **ENGINE_OPTIONS)
         self.lines = queue.Queue()
         threading.Thread(target=self.listen, args=(self.process.stdout,), daemon=True).start()
@@ -408,6 +429,7 @@ class Engine:
 
 
 ENGINE_PROGRAM = ENGINE / ("whisper-engine.exe" if os.name == "nt" else "whisper-engine")
+THREADS = max(1, min(8, (os.cpu_count() or 4) - 1))
 # Threads that wait must not keep the processor busy: VLC needs it too, and on a
 # busy computer it makes each clip many times slower.
 ENGINE_ENV = {**os.environ, "OMP_WAIT_POLICY": "passive"}
@@ -511,11 +533,125 @@ class Whisper:
         return out
 
 
-def load_model(name, bar):
+def measure(anyway=True):
+    """Finds the most accurate model that this computer runs with time to spare, and
+    notes it in speed.txt. Nothing is downloaded for this: see "time" in engine.cpp."""
+    devices, best = Whisper.graphics(), DEFAULT
+    if not devices and not anyway:
+        return
+    devices.append(-1)
+    names = list(MODELS)
+    for name in names[names.index(DEFAULT) + 1:]:
+        if name not in MEGABYTES or shutil.disk_usage(Path.home()).free < 3e6 * MEGABYTES[name]:
+            break
+        for device in devices:
+            took = time_model(name, device)
+            log.info("%s on %s: %s", name, device, took)
+            if took and took < SPARE:
+                break
+        else:
+            break
+        best, devices = name, [device]
+    write_speed(model=best, size=MEGABYTES.get(best))
+
+
+SPARE = 1.5  # seconds for a clip. Less than COMFORTABLE, as this is only an estimate.
+
+
+def time_model(name, device):
+    """Seconds for a clip, or None if it does not run or is far too slow."""
+    try:
+        out = subprocess.run([ENGINE_PROGRAM, "time", ENGINE / f"{name}.shape", str(THREADS), str(device)],
+                             capture_output=True, timeout=10 if device < 0 else 40, **ENGINE_OPTIONS)
+        return float(out.stdout)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+
+
+def on_disk(name):
+    return (STORE / MODELS[name]).exists()
+
+
+def download(name, bar):
     from huggingface_hub import hf_hub_download
     remove_leftovers()
     # A fixed revision, so that this only goes online when the file is missing.
-    return Whisper(hf_hub_download(REPO, MODELS[name], revision=REVISION, local_dir=STORE, tqdm_class=bar))
+    return hf_hub_download(REPO, MODELS[name], revision=REVISION, local_dir=STORE, tqdm_class=bar)
+
+
+def load_model(name, bar):
+    # If the installer could not find out how fast this computer is, do so now, while
+    # the download leaves it idle.
+    timing = None
+    if "model" not in read_pairs("speed.txt"):
+        timing = threading.Thread(target=measure, daemon=True)
+        timing.start()
+    path = download(name, bar)
+    if timing:
+        timing.join()
+    return Whisper(path)
+
+
+class Background:
+    """Downloads a model while another one goes on making subtitles."""
+
+    def __init__(self):
+        self.thread, self.notices, self.failed = None, [], None
+
+    def want(self, name, used):
+        if self.thread and self.thread.is_alive():
+            return
+        if self.failed is None:
+            self.notices.append(f"Downloading Whisper model '{name}'. Until the next video, '{used}' is used.")
+        self.thread = threading.Thread(target=self.fetch, args=(name,), daemon=True)
+        self.thread.start()
+
+    def fetch(self, name):
+        try:
+            with LoadStatus(name) as status:
+                download(name, status.bar)
+            self.failed = None
+        except Exception as e:
+            log.exception("could not download %s, trying again soon", name)
+            if self.failed != name:
+                self.notices.append(f"Could not download Whisper model '{name}'. {why(e)} Trying again...")
+            self.failed = name
+            plain_downloads()
+            time.sleep(10)
+
+
+def plain_downloads():
+    """Some networks block the faster download servers."""
+    from huggingface_hub import constants
+    constants.HF_HUB_DISABLE_XET = True
+
+
+def advice(model_name, new_video):
+    """Tells once that a better model would run here, but not during the first video,
+    and not to those who have been in the settings already."""
+    speed = read_pairs("speed.txt")
+    names, hint = list(MODELS), speed.get("hint")
+    if not new_video or not hint or speed.get("model") not in names:
+        return []
+    if "wait" in read_pairs("settings.txt") or names.index(speed["model"]) <= names.index(model_name):
+        write_speed(hint=None)
+    elif hint == "next":
+        write_speed(hint="now")
+    else:
+        write_speed(hint=None)
+        return [f"Your computer can probably run a more accurate model, '{speed['model']}'. To change it: {SETTINGS}"]
+    return []
+
+
+SETTINGS = "VLC > Extensions > SubAhead" if sys.platform == "darwin" else "View > SubAhead"
+
+
+def check_advice(model, name):
+    """The estimate can be wrong. Then take it back."""
+    if model.context == "full" or name == DEFAULT or read_pairs("speed.txt").get("model") != name:
+        return []
+    write_speed(model=DEFAULT, size=MEGABYTES.get(DEFAULT), hint=None)
+    return [f"'{name}' turns out to be slow on this computer. To go back to '{DEFAULT}': {SETTINGS}"]
 
 
 class Language:
@@ -583,8 +719,7 @@ def heartbeat():
         if s and s["beat"] != beat:
             beat, changed = s["beat"], time.monotonic()
         # Closing VLC halfway through a download would waste it: finish first.
-        fetching = loading
-        if time.monotonic() - changed > IDLE_EXIT and not (fetching and fetching.downloading()):
+        if time.monotonic() - changed > IDLE_EXIT and not any(status.downloading() for status in list(loading)):
             log.info("VLC is gone, exiting")
             os._exit(0)
         n += 1
@@ -606,6 +741,7 @@ def run():
     # Left by an earlier VLC. It may be the panel, not a video, that needs us now.
     old = (read_state() or {}).get("beat")
     session = reader = language = None
+    background, notices = Background(), []
     while True:
         state = read_state()
         if not state or state["beat"] == old or state["session"] == failed:
@@ -614,34 +750,43 @@ def run():
         old = None
         sid = state["session"]
         try:
-            if state["model"] != model_name:
+            wanted = state["model"]
+            if wanted != model_name and model and not on_disk(wanted):
+                background.want(wanted, model_name)
+            elif wanted != model_name and sid != session:
                 if model:
                     model.close()
                 model = model_name = None
                 try:
-                    with LoadStatus(state["model"], sid) as status:
-                        model = load_model(state["model"], status.bar)
+                    with LoadStatus(wanted, sid) as status:
+                        model = load_model(wanted, status.bar)
                 except Exception as e:
                     log.exception("could not load the model, trying again soon")
-                    emit(f"M\t{status.session}\tCould not load Whisper model '{state['model']}'. {why(e)} Trying again...")
-                    # Some networks block the faster download servers: use the plain ones next.
-                    from huggingface_hub import constants
-                    constants.HF_HUB_DISABLE_XET = True
+                    emit(f"M\t{status.session}\tCould not load Whisper model '{wanted}'. {why(e)} Trying again...")
+                    plain_downloads()
                     time.sleep(10)
                     continue
-                loaded = model_name = state["model"]
+                loaded = model_name = wanted
+                notices += check_advice(model, wanted)
                 continue  # playback moved on while loading
             if sid != session:
                 if reader:
                     reader.close()
                     reader = None
                 source = (state["uri"], state["audio"], state["language"])
+                new_video = not language or language.source[0] != source[0]
+                notices += advice(model_name, new_video)
                 if not language or language.source != source:
                     language = Language(source, None if state["language"] == "auto" else state["language"])
                 reader = AudioReader(state["uri"], state["audio"], state["time"])
                 session = sid
                 emit(f"M\t{sid}\t")
                 emit(f"B\t{sid}\t{int(state['time'] * 1000)}")
+            while background.notices:
+                notices.append(background.notices.pop(0))
+            if notices:
+                emit(f"H\t{sid}\t{' '.join(notices)}")
+                notices.clear()
             if reader.eof and not len(reader.buf):
                 time.sleep(0.2)
                 continue
@@ -678,12 +823,21 @@ def main():
     sys.stdout = sys.stdout or open(os.devnull, "w")
     sys.stderr = sys.stderr or open(os.devnull, "w")
     if FROZEN and len(sys.argv) > 1:
+        if sys.argv[1] == "--use-model":  # chosen in the Windows installer
+            install.set_model(sys.argv[2])
+            return write_speed(hint=None)
         move_models()
         if sys.argv[1] == "--delete-models":
             return delete_models(*MODELS, *(name + OLD for name in MODELS))
+        new = not (DIR / "settings.txt").exists()
         install.packaged(sys.argv[1])
         if sys.argv[1] == "--install":
             list_models()
+            if new:
+                write_speed(hint="next")
+            # Installers on a Mac or Linux may run where the graphics card is out of
+            # reach. Then this is left for the first video.
+            measure(anyway=os.name == "nt")
         return
     if hasattr(signal, "pthread_sigmask"):
         # VLC starts us with signals blocked, which would make `kill` do nothing.

@@ -4,6 +4,8 @@
 //
 //   whisper-engine list                              prints the graphics devices
 //   whisper-engine run MODEL VAD THREADS DEVICE      DEVICE: -1 = processor
+//   whisper-engine time SHAPE THREADS DEVICE         prints how many seconds a model of
+//                                                    this shape takes for a short clip
 //
 // "run" says "ready" once the model is loaded, then answers requests on stdin:
 //   <language> <translate|transcribe> <full|short> <samples>\n followed by 16 bit 16 kHz
@@ -15,6 +17,7 @@
 #include "ggml-backend.h"
 #include "whisper.h"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -41,6 +44,62 @@ static std::vector<ggml_backend_dev_t> graphics() {
     return found;
 }
 
+// A model file without its weights, see shapes/make.py. They are read as zeros: that takes
+// as much memory and time as the real ones, which need not be downloaded to find out.
+struct Shape {
+    FILE * file;
+    uint32_t bytes = 0;  // left of this piece of the model file,
+    uint64_t zeros = 0;  // and of the zeros after it
+    bool ended = false;
+
+    size_t read(char * to, size_t size) {
+        size_t done = 0;
+        while (done < size && !ended) {
+            if (!bytes && !zeros) {
+                if (fread(&bytes, sizeof bytes, 1, file) != 1) ended = true;
+                continue;
+            }
+            size_t n;
+            if (bytes) {
+                n = fread(to + done, 1, std::min<size_t>(bytes, size - done), file);
+                if (!n) ended = true;
+                bytes -= (uint32_t) n;
+                if (!bytes && fread(&zeros, sizeof zeros, 1, file) != 1) ended = true;
+            } else {
+                n = (size_t) std::min<uint64_t>(zeros, size - done);
+                memset(to + done, 0, n);
+                zeros -= n;
+            }
+            done += n;
+        }
+        return done;
+    }
+};
+
+static int time_shape(const char * path, int threads, whisper_context_params cparams) {
+    Shape shape{fopen(path, "rb")};
+    if (!shape.file) return 3;
+    whisper_model_loader loader{};
+    loader.context = &shape;
+    loader.read = [](void * s, void * to, size_t size) { return ((Shape *) s)->read((char *) to, size); };
+    loader.eof = [](void * s) { return ((Shape *) s)->ended; };
+    loader.close = [](void * s) { fclose(((Shape *) s)->file); };
+    auto * ctx = whisper_init_with_params(&loader, cparams);
+    if (!ctx || whisper_set_mel(ctx, nullptr, 0, whisper_model_n_mels(ctx))) return 3;
+    // What one clip takes: listening once, then some 30 words, 5 candidates at a time.
+    const std::vector<whisper_token> tokens(5, 0);
+    double seconds = 0;
+    for (int round = cparams.use_gpu ? 0 : 1; round < 2; round++) { // the first prepares the card
+        const auto began = std::chrono::steady_clock::now();
+        if (whisper_encode(ctx, 0, threads)) return 5;
+        for (int i = 0; i < 30; i++)
+            if (whisper_decode(ctx, tokens.data(), 5, 5 * i, threads)) return 5;
+        seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
+    }
+    printf("%.3f\n", seconds);
+    return 0;
+}
+
 int main(int argc, char ** argv) {
     whisper_log_set(log, nullptr);
     ggml_backend_load_all();
@@ -50,6 +109,14 @@ int main(int argc, char ** argv) {
             printf("%d\t%s\t%s\n", n++, ggml_backend_dev_type(dev) == GGML_BACKEND_DEVICE_TYPE_GPU ? "separate" : "built-in",
                    ggml_backend_dev_description(dev));
         return 0;
+    }
+    if (argc == 5 && !strcmp(argv[1], "time")) {
+        auto cparams = whisper_context_default_params();
+        cparams.use_gpu = atoi(argv[4]) >= 0;
+        cparams.gpu_device = std::max(atoi(argv[4]), 0);
+        const int code = time_shape(argv[2], atoi(argv[3]), cparams);
+        fflush(stdout);
+        std::_Exit(code); // see the end
     }
     if (argc != 6 || strcmp(argv[1], "run")) return 2;
 #ifdef _WIN32

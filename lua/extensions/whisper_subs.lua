@@ -28,9 +28,10 @@ local function path(name)
   return vlc.config.userdatadir() .. "/whisper_subs/" .. (name or "settings.txt")
 end
 
-local function load_settings()
+-- speed.txt, where the helper notes what suits this computer, looks the same.
+local function load_settings(name)
   local s = { enabled = "0", model = "small", task = "translate", language = "auto", lookahead = "5", wait = "1" }
-  local f = open(path(), "r")
+  local f = open(path(name), "r")
   if f then
     for k, v in (f:read("*a") or ""):gmatch("([%w_]+)=([^\r\n]*)") do s[k] = v end
     f:close()
@@ -92,9 +93,9 @@ local function list_files()
   for _, w in ipairs(files_row) do dlg:del_widget(w) end
   files_row = {}
   if #files == 0 then return problem end
-  files_dd = dlg:add_dropdown(2, 6, 1, 1)
-  files_row = { files_dd, dlg:add_label("Downloaded models:", 1, 6, 1, 1),
-    dlg:add_button("Delete", delete_model, 2, 7, 1, 1) }
+  files_dd = dlg:add_dropdown(2, 7, 1, 1)
+  files_row = { files_dd, dlg:add_label("Downloaded models:", 1, 7, 1, 1),
+    dlg:add_button("Delete", delete_model, 2, 8, 1, 1) }
   for i, m in ipairs(files) do
     files_dd:add_value(string.format("%s (%d MB)", m[1]:gsub("%-old$", ", old version"), math.floor(m[2] / 1000000 + 0.5)), i)
   end
@@ -134,17 +135,21 @@ function activate()
   dlg:add_label("Model (bigger = better, slower):", 1, 1, 1, 1)
   model_dd = dlg:add_dropdown(2, 1, 1, 1)
   fill(model_dd, MODELS, s.model)
-  dlg:add_label("Task (translate = to English):", 1, 2, 1, 1)
-  task_dd = dlg:add_dropdown(2, 2, 1, 1)
+  local speed = load_settings("speed.txt")
+  if speed.size then
+    dlg:add_label("Recommended for this computer: " .. speed.model .. " (" .. speed.size .. " MB)", 1, 2, 2, 1)
+  end
+  dlg:add_label("Task (translate = to English):", 1, 3, 1, 1)
+  task_dd = dlg:add_dropdown(2, 3, 1, 1)
   fill(task_dd, TASKS, s.task)
-  dlg:add_label("Spoken language (auto, ja, es, ...):", 1, 3, 1, 1)
-  lang_in = dlg:add_text_input(s.language, 2, 3, 1, 1)
-  dlg:add_label("Seconds to prepare ahead:", 1, 4, 1, 1)
-  ahead_in = dlg:add_text_input(s.lookahead, 2, 4, 1, 1)
-  wait_box = dlg:add_check_box("Hold the video until its first subtitles are ready", s.wait ~= "0", 1, 5, 2, 1)
-  status = dlg:add_label(s.enabled == "1" and "Subtitles are ON" or "Subtitles are OFF", 1, 8, 2, 1)
-  dlg:add_button("Turn on / apply", turn_on, 1, 9, 1, 1)
-  dlg:add_button("Turn off", turn_off, 2, 9, 1, 1)
+  dlg:add_label("Spoken language (auto, ja, es, ...):", 1, 4, 1, 1)
+  lang_in = dlg:add_text_input(s.language, 2, 4, 1, 1)
+  dlg:add_label("Seconds to prepare ahead:", 1, 5, 1, 1)
+  ahead_in = dlg:add_text_input(s.lookahead, 2, 5, 1, 1)
+  wait_box = dlg:add_check_box("Hold the video until its first subtitles are ready", s.wait ~= "0", 1, 6, 2, 1)
+  status = dlg:add_label(s.enabled == "1" and "Subtitles are ON" or "Subtitles are OFF", 1, 9, 2, 1)
+  dlg:add_button("Turn on / apply", turn_on, 1, 10, 1, 1)
+  dlg:add_button("Turn off", turn_off, 2, 10, 1, 1)
   confirmed, files_row, gone = nil, {}, {}
   local problem = list_files()
   if problem ~= "" then status:set_text("Not deleted: " .. problem) end

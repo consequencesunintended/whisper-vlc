@@ -60,6 +60,10 @@ keep your settings (except on Linux) and models.
   or Intel on Windows and Linux, Apple silicon on a Mac), and otherwise on the processor.
   Intel Macs start with `base`, a lighter model that is quicker but noticeably rougher.
   If yours keeps up, try `small`. Avoid `tiny` for translation unless nothing else keeps up.
+  The one recommended for your computer is shown below it: the installer times how fast
+  the bigger ones would run, without downloading them. On Windows it then asks which one
+  to use; on a Mac or Linux, VLC mentions it once if a bigger one should run well.
+  A new choice downloads while the old one goes on, and starts with the next video.
 - **Task**: `translate` gives English. `transcribe` keeps the spoken language.
 - **Spoken language**: `auto`, or a code such as `ja`, `es`, `fr`. Setting it is
   more reliable than `auto`.
@@ -131,6 +135,7 @@ specifically requested by the user or the person installing or operating it.
 - The one thing it goes online for is the Whisper model you choose, downloaded from
   [Hugging Face](https://huggingface.co/privacy) the first time it is needed. Like any
   download, that shows them your IP address.
+- How fast your computer is stays on it too.
 - Usage reports built into the download library are turned off.
 
 ## Building

@@ -141,7 +141,39 @@ jobs:
           $apps = Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* | Where-Object DisplayName -match "Whisper|SubAhead"
           $apps | Format-List DisplayName, DisplayVersion
           if (@($apps).Count -ne 1 -or $apps.DisplayName -notmatch "SubAhead") { throw "not one entry in Settings > Apps" }
-          exit $p.ExitCode
+          if ($p.ExitCode) { exit $p.ExitCode }
+          # A new installation also asks which model to use. Click through it like a person.
+          $setup = (Get-Item dist\subahead-vlc-*-Windows-x64.exe).FullName
+          $folder = "$env:APPDATA\vlc\whisper_subs"
+          Remove-Item $settings, "$folder\speed.txt"
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+          New-Item -Force -ItemType Directory e2e | Out-Null
+          Start-Process $setup
+          $root = [Windows.Automation.AutomationElement]::RootElement
+          $named = { param($in, $name, $scope) $in.FindFirst($scope, (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty, $name))) }
+          $asked = $false
+          for ($i = 0; $i -lt 150 -and !$asked; $i++) {
+            Start-Sleep 1
+            $window = & $named $root "Setup - SubAhead for VLC" "Children"
+            if (!$window) { continue }
+            (New-Object -ComObject WScript.Shell).AppActivate("Setup - SubAhead for VLC") | Out-Null
+            if (& $named $window "Choose a speech model" "Descendants") { $asked = $true }
+            elseif (& $named $window "Ready to Install" "Descendants") { [Windows.Forms.SendKeys]::SendWait("{ENTER}"); Start-Sleep 3 }
+          }
+          $picture = New-Object Drawing.Bitmap 1024, 768
+          [Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size)
+          $picture.Save("$pwd\e2e\installer.png")
+          if (!$asked) { throw "did not ask for a model" }
+          $window.FindAll("Descendants", [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -Unique
+          Get-Content "$folder\speed.txt"
+          [Windows.Forms.SendKeys]::SendWait("{DOWN}"); Start-Sleep 1
+          [Windows.Forms.SendKeys]::SendWait("{ENTER}"); Start-Sleep 5
+          [Windows.Forms.SendKeys]::SendWait("{ENTER}"); Start-Sleep 3
+          Get-Content $settings
+          if (!(Select-String "model=medium" $settings)) { throw "choice not saved" }
+          if (Select-String "hint" "$folder\speed.txt") { throw "would mention it again" }
+          & "$env:LOCALAPPDATA\Programs\SubAhead\subahead.exe" --use-model small | Out-Null
+          (Get-Content $settings) -replace "lookahead=5", "lookahead=6" | Set-Content $settings
       - name: Install VLC and the extension (macOS)
         if: runner.os == 'macOS'
         run: |

@@ -25,13 +25,68 @@ Type: filesandordirs; Name: "{app}\licenses"
 Source: "..\dist\subahead\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Messages]
-FinishedLabelNoIcons=Restart VLC and play a video.%n%nSettings are in VLC under View > SubAhead. The first video downloads the Whisper model (about 260 MB).
+FinishedLabelNoIcons=Restart VLC and play a video.%n%nSettings are in VLC under View > SubAhead. The first video downloads the Whisper model.
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/f /im subahead.exe /im whisper-subs.exe /im whisper-engine.exe"; Flags: runhidden; RunOnceId: "stop"
 Filename: "{app}\subahead.exe"; Parameters: "--uninstall"; RunOnceId: "unregister"
 
 [Code]
+var
+  ModelPage: TInputOptionWizardPage;
+  New: Boolean; { rather than an update, which keeps the settings }
+
+function Settings: String;
+begin
+  Result := ExpandConstant('{userappdata}\vlc\whisper_subs\');
+end;
+
+procedure InitializeWizard;
+begin
+  ModelPage := CreateInputOptionPage(wpInstalling, 'Choose a speech model', 'A bigger one translates better, but needs a faster computer.',
+    'The first video downloads the one you choose. You can change it later in VLC, under View > SubAhead.', True, False);
+  ModelPage.Add('small: good on most computers (264 MB)');
+  ModelPage.Add('medium: more accurate (823 MB)');
+  ModelPage.Add('large-v3: the biggest (1.1 GB)');
+  ModelPage.SelectedValueIndex := 0;
+end;
+
+function ModelName(Index: Integer): String;
+begin
+  case Index of
+    1: Result := 'medium';
+    2: Result := 'large-v3';
+  else
+    Result := 'small';
+  end;
+end;
+
+procedure Recommend;
+var Lines: TArrayOfString; I, J: Integer;
+begin
+  if LoadStringsFromFile(Settings + 'speed.txt', Lines) then
+    for I := 0 to GetArrayLength(Lines) - 1 do
+      for J := 0 to 2 do
+        if Lines[I] = 'model=' + ModelName(J) then begin
+          ModelPage.SelectedValueIndex := J;
+          ModelPage.CheckListBox.ItemCaption[J] := ModelPage.CheckListBox.ItemCaption[J] + ' - recommended for this computer';
+        end;
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := (PageID = ModelPage.ID) and not New;
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+var Code: Integer;
+begin
+  Result := True;
+  { Without anyone to ask, "small" is kept and VLC mentions the better one later. }
+  if (CurPageID = ModelPage.ID) and not WizardSilent then
+    Exec(ExpandConstant('{app}\subahead.exe'), '--use-model ' + ModelName(ModelPage.SelectedValueIndex), '', SW_SHOW, ewWaitUntilTerminated, Code);
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var Code: Integer;
 begin
@@ -44,6 +99,9 @@ procedure CurStepChanged(CurStep: TSetupStep);
 var Code: Integer;
 begin
   if CurStep = ssPostInstall then begin
+    New := not FileExists(Settings + 'settings.txt');
+    WizardForm.StatusLabel.Caption := 'Checking how fast this computer is, up to a minute...';
+    WizardForm.FilenameLabel.Caption := '';
     if not Exec(ExpandConstant('{app}\subahead.exe'), '--install', '', SW_SHOW, ewWaitUntilTerminated, Code) or (Code <> 0) then
       RaiseException('SubAhead could not be added to VLC.');
     { The folder of versions up to 1.9.0. }

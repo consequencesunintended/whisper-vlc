@@ -76,6 +76,7 @@ local message, helper_beat, helper_seen = nil, nil, -RESPAWN_TICKS
 local shown, shown_until, channel = nil, 0, nil
 local session_start = 0        -- the captions of a session run on from here...
 local gaps, ready = false, false -- ...unless the helper fell behind; first ones done?
+local hint = nil
 local hold = nil               -- "wanted", or the tick at which we paused the video
 local HOLD_TICKS = 100         -- never keep a video waiting longer than 20 s
 
@@ -101,7 +102,7 @@ end
 
 -- cues.txt lines: C <session> <start ms> <end ms> <text> | M <session> <text>
 -- | B <session> <start ms> (where its captions begin) | R <session> (first ones
--- done) | S <session> (skipped a part)
+-- done) | S <session> (skipped a part) | H <session> <text to show once>
 local function read_cues()
   local f = open(DIR .. "cues.txt", "r")
   if not f then return end
@@ -121,6 +122,8 @@ local function read_cues()
       end
       sid, text = line:match("^M\t(%d+)\t(.*)")
       if sid and tonumber(sid) == session then message = text ~= "" and text or nil end
+      sid, text = line:match("^H\t(%d+)\t(.*)")
+      if sid and tonumber(sid) == session then hint = text end
       sid, a = line:match("^B\t(%d+)\t(%d+)")
       if sid and tonumber(sid) == session then session_start = a / 1000 end
       local kind
@@ -159,6 +162,13 @@ local function draw(text)
     vlc.osd.message(text, channel, "bottom", 6000000)
     shown_until = tick + 25
   end
+end
+
+-- At the top, and only once. It waits for a picture to be drawn on.
+local function draw_hint()
+  if not hint or not vlc.object.vout() then return end
+  vlc.osd.message(wrap(hint, 60), vlc.osd.channel_register(), "top", 9000000)
+  hint = nil
 end
 
 -- Pauses a video that just started until its first captions are ready, so that
@@ -240,6 +250,7 @@ local function step()
   watch_helper()
   read_cues()
   wait_for_captions(input, t)
+  draw_hint()
   local text
   for i = #cues, 1, -1 do
     if t >= cues[i][1] and t < cues[i][2] then text = cues[i][3]; break end

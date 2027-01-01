@@ -154,17 +154,18 @@ jobs:
           $asked = $false
           for ($i = 0; $i -lt 150 -and !$asked; $i++) {
             Start-Sleep 1
-            $window = & $named $root "Setup - SubAhead for VLC" "Children"
+            $window = $root.FindAll("Children", [Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -like "Setup - SubAhead*" } | Select-Object -First 1
             if (!$window) { continue }
-            (New-Object -ComObject WScript.Shell).AppActivate("Setup - SubAhead for VLC") | Out-Null
+            (New-Object -ComObject WScript.Shell).AppActivate($window.Current.Name) | Out-Null
             if (& $named $window "Choose a speech model" "Descendants") { $asked = $true }
             elseif (& $named $window "Ready to Install" "Descendants") { [Windows.Forms.SendKeys]::SendWait("{ENTER}"); Start-Sleep 3 }
           }
           $picture = New-Object Drawing.Bitmap 1024, 768
           [Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size)
           $picture.Save("$pwd\e2e\installer.png")
+          $root.FindAll("Children", [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { "window: " + $_.Current.Name }
+          if ($window) { $window.FindAll("Descendants", [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -Unique }
           if (!$asked) { throw "did not ask for a model" }
-          $window.FindAll("Descendants", [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -Unique
           Get-Content "$folder\speed.txt"
           [Windows.Forms.SendKeys]::SendWait("{DOWN}"); Start-Sleep 1
           [Windows.Forms.SendKeys]::SendWait("{ENTER}"); Start-Sleep 5

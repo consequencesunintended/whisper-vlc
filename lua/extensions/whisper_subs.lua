@@ -30,7 +30,7 @@ end
 
 -- speed.txt, where the helper notes what suits this computer, looks the same.
 local function load_settings(name)
-  local s = { enabled = "0", model = "small", task = "translate", language = "auto", lookahead = "5", wait = "1" }
+  local s = { enabled = "0", model = "small", task = "translate", language = "auto", lookahead = "10", wait = "1" }
   local f = open(path(name), "r")
   if f then
     for k, v in (f:read("*a") or ""):gmatch("([%w_]+)=([^\r\n]*)") do s[k] = v end
@@ -41,7 +41,7 @@ end
 
 local function save(enabled)
   local lang = lang_in:get_text():lower():gsub("[^%a]", "")
-  local ahead = tonumber(ahead_in:get_text()) or 5
+  local ahead = tonumber(ahead_in:get_text()) or 10
   ahead = math.max(3, math.min(60, math.floor(ahead)))
   local f = open(path(), "w")
   if not f then

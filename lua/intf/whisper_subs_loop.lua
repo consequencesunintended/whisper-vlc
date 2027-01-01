@@ -95,7 +95,7 @@ local function write_state(uri, t, input)
     "time=" .. string.format("%.3f", t):gsub(",", "."),
     "audio=" .. audio_index(input),
     "model=" .. (settings.model or "small"), "task=" .. (settings.task or "translate"),
-    "language=" .. (settings.language or "auto"), "lookahead=" .. (settings.lookahead or "5"),
+    "language=" .. (settings.language or "auto"), "lookahead=" .. (settings.lookahead or "10"),
     "end=1", "" }, "\n"))
   f:close()
 end

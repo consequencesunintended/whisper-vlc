@@ -66,9 +66,8 @@ keep your settings (except on Linux) and models.
 - **Task**: `translate` gives English. `transcribe` keeps the spoken language.
 - **Spoken language**: `auto`, or a code such as `ja`, `es`, `fr`. Setting it is
   more reliable than `auto`.
-- **Seconds to prepare ahead**: 5 by default. Whisper hears this much at a time,
-  so 10 to 15 often translates better, but subtitles take longer to appear after
-  you start or seek.
+- **Seconds to prepare ahead**: 10 by default. Whisper hears this much at a time.
+  With 5 it is a little quicker after you start or seek, but translates worse.
 - **Hold the video until its first subtitles are ready**: pauses for a few seconds at the
   start, so that the opening lines are not missed. Press play to skip the wait.
 - **Downloaded models**: what is on your disk and its size. Pick one and click **Delete**

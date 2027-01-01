@@ -80,7 +80,7 @@ def attempt(name, extra, limit, as_app=False):
 
 # The installer tests change this, to see that an update keeps it.
 settings = APP / "settings.txt"
-settings.write_text(read("settings.txt").replace("lookahead=6", "lookahead=5"), "utf-8")
+settings.write_text(read("settings.txt").replace("lookahead=6", "lookahead=10"), "utf-8")
 print("command:", read("command.txt"))
 print("settings:", read("settings.txt"))
 mac = sys.platform == "darwin"

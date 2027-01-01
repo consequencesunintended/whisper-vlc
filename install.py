@@ -95,7 +95,13 @@ def register(*command):
     if not settings.exists():
         # Intel Macs are 2020 or older, and "small" is too slow for many of them.
         old_mac = sys.platform == "darwin" and platform.machine() == "x86_64"
-        settings.write_text(f"enabled=1\nmodel={'base' if old_mac else 'small'}\ntask=translate\nlanguage=auto\nlookahead=5\n")
+        settings.write_text(f"enabled=1\nmodel={'base' if old_mac else 'small'}\ntask=translate\nlanguage=auto\nlookahead=10\n")
+        return
+    # Up to version 1.9 it was 5, which translates worse. "wait" means that the viewer
+    # has saved the settings, so the number may be a choice.
+    text = settings.read_text("utf-8")
+    if "wait=" not in text:
+        settings.write_text(re.sub(r"(?m)^lookahead=5$", "lookahead=10", text), "utf-8")
 
 
 def set_model(name):

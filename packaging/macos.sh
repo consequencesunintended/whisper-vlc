@@ -1,5 +1,5 @@
 #!/bin/bash
-# Turns dist/whisper-subs/ into dist/vlc-whisper-<version>-macOS-<label>.pkg
+# Turns dist/whisper-subs/ into dist/subahead-vlc-<version>-macOS-<label>.pkg
 # Usage: macos.sh <version> <label> <newest macOS it may require>
 # Signed and checked by Apple if SIGN=1, which needs keychain.sh and APPLE_API_KEY,
 # APPLE_API_KEY_ID and APPLE_API_ISSUER.
@@ -45,6 +45,8 @@ cat > build/scripts/postinstall <<'P'
 # Runs as root; VLC's folders belong to whoever is logged in.
 user=$(stat -f %Su /dev/console)
 cd /
+# Its name up to version 1.8.1.
+rm -rf "/Applications/Uninstall Whisper Subtitles.app"
 exec sudo -H -u "$user" "/Library/Application Support/WhisperSubtitles/whisper-subs" --install
 P
 chmod +x build/scripts/postinstall
@@ -53,7 +55,7 @@ pkgbuild --root dist/whisper-subs --install-location "/Library/Application Suppo
   --scripts build/scripts build/component.pkg
 
 # The uninstaller, a small app for the Applications folder.
-app="build/apps/Uninstall Whisper Subtitles.app"
+app="build/apps/Uninstall SubAhead for VLC.app"
 rm -rf build/apps && mkdir -p build/apps
 osacompile -o "$app" packaging/uninstaller/main.applescript
 cp packaging/uninstaller/remove.sh "$app/Contents/Resources/"
@@ -69,20 +71,20 @@ pkgbuild --root build/apps --component-plist build/apps.plist --install-location
 cat > build/distribution.xml <<X
 <?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="2">
-  <title>Whisper Subtitles for VLC</title>
+  <title>SubAhead for VLC</title>
   <options customize="never" require-scripts="false" hostArchitectures="$arch"/>
   <allowed-os-versions><os-version min="$needs"/></allowed-os-versions>
   <domains enable_localSystem="true"/>
   <conclusion file="done.txt" mime-type="text/plain"/>
   <choices-outline><line choice="main"/></choices-outline>
-  <choice id="main" title="Whisper Subtitles"><pkg-ref id="io.github.consequencesunintended.whisper-vlc"/><pkg-ref id="io.github.consequencesunintended.whisper-vlc.uninstaller"/></choice>
+  <choice id="main" title="SubAhead"><pkg-ref id="io.github.consequencesunintended.whisper-vlc"/><pkg-ref id="io.github.consequencesunintended.whisper-vlc.uninstaller"/></choice>
   <pkg-ref id="io.github.consequencesunintended.whisper-vlc" version="$version">component.pkg</pkg-ref>
   <pkg-ref id="io.github.consequencesunintended.whisper-vlc.uninstaller" version="$version">uninstaller.pkg</pkg-ref>
 </installer-gui-script>
 X
 mkdir -p build/resources
-echo "Restart VLC and play a video. Settings are in the menu VLC > Extensions > Whisper Subtitles. The first video downloads the Whisper model, which can take a few minutes. To remove it later, open Uninstall Whisper Subtitles in your Applications folder." > build/resources/done.txt
-pkg="dist/vlc-whisper-$version-macOS-$label.pkg"
+echo "Restart VLC and play a video. Settings are in the menu VLC > Extensions > SubAhead. The first video downloads the Whisper model, which can take a few minutes. To remove it later, open Uninstall SubAhead for VLC in your Applications folder." > build/resources/done.txt
+pkg="dist/subahead-vlc-$version-macOS-$label.pkg"
 productbuild --distribution build/distribution.xml --package-path build --resources build/resources \
   ${sign_pkg[@]+"${sign_pkg[@]}"} "$pkg"
 

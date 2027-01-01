@@ -1,4 +1,4 @@
-Live English subtitles in VLC, translated on your own computer with Whisper.
+**SubAhead**: live English subtitles in VLC, translated on your own computer with Whisper.
 
 **Which file?**
 - Windows PC (64-bit, Intel or AMD): the file ending in `Windows-x64.exe`
@@ -13,8 +13,8 @@ Close VLC, open the file, then start VLC and play a video. The first video downl
 The Mac installers are signed and checked by Apple. The Windows one is not signed yet, so expect a warning:
 - Windows: **More info**, then **Run anyway**.
 
-To change settings or turn the subtitles off: **View > Whisper Subtitles** on Windows and Linux, **VLC > Extensions > Whisper Subtitles** on a Mac.
+To change settings or turn the subtitles off: **View > SubAhead** on Windows and Linux, **VLC > Extensions > SubAhead** on a Mac.
 
-[Code signing policy](https://github.com/touchthemirror/whisper-vlc#code-signing-policy) · [Third-party licenses and source code](https://github.com/touchthemirror/whisper-vlc/blob/main/THIRD_PARTY_LICENSES.md)
+[Code signing policy](https://github.com/touchthemirror/subahead-vlc#code-signing-policy) · [Third-party licenses and source code](https://github.com/touchthemirror/subahead-vlc/blob/main/THIRD_PARTY_LICENSES.md)
 
-To remove it: **Settings > Apps** on Windows, **Uninstall Whisper Subtitles** in the Applications folder on a Mac, or `sudo apt remove vlc-whisper` on Linux.
+To remove it: **Settings > Apps** on Windows, **Uninstall SubAhead for VLC** in the Applications folder on a Mac, or `sudo apt remove subahead-vlc` on Linux.

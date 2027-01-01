@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Installs Whisper Subtitles for the current user. Close VLC first.
+"""Installs SubAhead for the current user. Close VLC first.
 
     python install.py              install or update
     python install.py --uninstall  remove
@@ -112,7 +112,7 @@ def install():
     # pythonw has no console window
     run_with = bindir / "pythonw.exe" if os.name == "nt" else python
     register(run_with, APP / "helper.py")
-    print("Done. Start VLC and play something. Settings: View > Whisper Subtitles"
+    print("Done. Start VLC and play something. Settings: View > SubAhead"
           " (on macOS: VLC > Extensions).")
 
 
@@ -140,7 +140,7 @@ def packaged(action):
     except SystemExit as e:
         if os.name == "nt" and isinstance(e.code, str):
             import ctypes
-            ctypes.windll.user32.MessageBoxW(None, e.code, "Whisper Subtitles", 0x10)
+            ctypes.windll.user32.MessageBoxW(None, e.code, "SubAhead", 0x10)
         raise
 
 

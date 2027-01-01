@@ -1,9 +1,9 @@
-property appTitle : "Uninstall Whisper Subtitles"
+property appTitle : "Uninstall SubAhead for VLC"
 
 on run
 	set remover to quoted form of (POSIX path of (path to resource "remove.sh"))
 	try
-		display dialog "Remove Whisper Subtitles from VLC?" & return & return & "VLC itself and its other settings stay as they are." with title appTitle buttons {"Cancel", "Remove"} default button "Remove" cancel button "Cancel" with icon caution
+		display dialog "Remove SubAhead from VLC?" & return & return & "VLC itself and its other settings stay as they are." with title appTitle buttons {"Cancel", "Remove"} default button "Remove" cancel button "Cancel" with icon caution
 
 		repeat while (do shell script "pgrep -x VLC || true") is not ""
 			display dialog "Please quit VLC first, then click Continue." with title appTitle buttons {"Cancel", "Continue"} default button "Continue" cancel button "Cancel"
@@ -17,12 +17,12 @@ on run
 
 		-- Ask for the password before changing anything, so that cancelling
 		-- there leaves everything as it was.
-		do shell script "true" with prompt "Whisper Subtitles needs your password to delete its files." with administrator privileges
+		do shell script "true" with prompt "SubAhead needs your password to delete its files." with administrator privileges
 		do shell script "/bin/bash " & remover & " user" & models
 		set myself to do shell script "echo $PPID"
-		do shell script "/bin/bash " & remover & " system " & myself with prompt "Whisper Subtitles needs your password to delete its files." with administrator privileges
+		do shell script "/bin/bash " & remover & " system " & myself with prompt "SubAhead needs your password to delete its files." with administrator privileges
 
-		display dialog "Whisper Subtitles has been removed." with title appTitle buttons {"OK"} default button "OK"
+		display dialog "SubAhead has been removed." with title appTitle buttons {"OK"} default button "OK"
 	on error message number code
 		if code is not -128 then display dialog "Something went wrong: " & message with title appTitle buttons {"OK"} default button "OK" with icon stop
 	end try

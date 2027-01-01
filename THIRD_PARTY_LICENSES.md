@@ -6,7 +6,7 @@ the program, in its `licenses` folder:
 
 - Windows: `%LOCALAPPDATA%\Programs\WhisperSubtitles\licenses`
 - macOS: `/Library/Application Support/WhisperSubtitles/licenses`
-- Linux: `/usr/lib/vlc-whisper/licenses`
+- Linux: `/usr/lib/subahead-vlc/licenses`
 
 Texts that the packages do not carry themselves are kept in
 [packaging/licenses](packaging/licenses). VLC and the Whisper models are not included in the

@@ -6,7 +6,7 @@ export GH_REPO=$GITHUB_REPOSITORY
 notes=$(dirname "$0")/release-notes.md
 if ! gh release view "$1" >/dev/null 2>&1; then
   # The installer jobs may race here; losing is fine as long as it exists.
-  gh release create "$1" --verify-tag --title "Whisper Subtitles $1" --notes-file "$notes" || gh release view "$1" >/dev/null
+  gh release create "$1" --verify-tag --title "SubAhead $1" --notes-file "$notes" || gh release view "$1" >/dev/null
 fi
 if [ -z "$(gh release view "$1" --json body --jq .body)" ]; then
   gh release edit "$1" --notes-file "$notes"

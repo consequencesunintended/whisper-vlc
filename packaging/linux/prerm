@@ -1,6 +1,6 @@
 #!/bin/sh
 set -e
-program=/usr/lib/vlc-whisper/whisper-subs
+program=/usr/lib/subahead-vlc/whisper-subs
 # The helper outlives VLC by a minute.
 pkill -x whisper-subs || true
 pkill -x whisper-engine || true

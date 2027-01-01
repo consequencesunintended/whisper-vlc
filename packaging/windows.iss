@@ -2,7 +2,7 @@
 ; Build: iscc /DVersion=1.0.0 packaging\windows.iss
 [Setup]
 AppId={{6D0C7C3E-5A55-4B0B-9E0C-9B0B6C1F7A21}
-AppName=Whisper Subtitles for VLC
+AppName=SubAhead for VLC
 AppVersion={#Version}
 DefaultDirName={localappdata}\Programs\WhisperSubtitles
 DisableDirPage=yes
@@ -11,7 +11,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist
-OutputBaseFilename=vlc-whisper-{#Version}-Windows-x64
+OutputBaseFilename=subahead-vlc-{#Version}-Windows-x64
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -24,7 +24,7 @@ Type: filesandordirs; Name: "{app}\licenses"
 Source: "..\dist\whisper-subs\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Messages]
-FinishedLabelNoIcons=Restart VLC and play a video.%n%nSettings are in VLC under View > Whisper Subtitles. The first video downloads the Whisper model (about 260 MB).
+FinishedLabelNoIcons=Restart VLC and play a video.%n%nSettings are in VLC under View > SubAhead. The first video downloads the Whisper model (about 260 MB).
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/f /im whisper-subs.exe /im whisper-engine.exe"; Flags: runhidden; RunOnceId: "stop"
@@ -44,5 +44,5 @@ var Code: Integer;
 begin
   if CurStep = ssPostInstall then
     if not Exec(ExpandConstant('{app}\whisper-subs.exe'), '--install', '', SW_SHOW, ewWaitUntilTerminated, Code) or (Code <> 0) then
-      RaiseException('Whisper Subtitles could not be added to VLC.');
+      RaiseException('SubAhead could not be added to VLC.');
 end;

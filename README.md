@@ -1,10 +1,10 @@
-# Whisper Subtitles for VLC
+# SubAhead for VLC
 
-Live translated subtitles in VLC. While a video plays, the next few seconds of
+Live translated subtitles in VLC, for videos that have none. While a video plays, the next few seconds of
 audio are run through Whisper **on your own computer** and shown as English
 subtitles, on time with the speech.
 
-This is not an official VideoLAN project.
+Free and offline, for Windows, Mac and Linux. This is not an official VideoLAN project.
 
 ![image](https://github.com/user-attachments/assets/6600532c-d65a-480a-ade3-4e43053c10e0)
 
@@ -13,15 +13,15 @@ This is not an official VideoLAN project.
 ## Install
 
 You need [VLC 3](https://www.videolan.org/vlc/). Close VLC, download the installer for
-your computer from the [latest release](https://github.com/touchthemirror/whisper-vlc/releases/latest)
+your computer from the [latest release](https://github.com/touchthemirror/subahead-vlc/releases/latest)
 and open it:
 
 | Computer | File |
 | --- | --- |
-| Windows PC (64-bit, Intel or AMD) | `vlc-whisper-<version>-Windows-x64.exe` |
-| Mac with an M1, M2, M3 or later chip (Apple silicon) | `vlc-whisper-<version>-macOS-AppleSilicon.pkg` |
-| Mac with an Intel chip (macOS 12 or later) | `vlc-whisper-<version>-macOS-Intel.pkg` |
-| Ubuntu 22.04, Debian 12, Linux Mint 21 or later (64-bit, Intel or AMD) | `vlc-whisper-<version>-Linux-x64.deb` |
+| Windows PC (64-bit, Intel or AMD) | `subahead-vlc-<version>-Windows-x64.exe` |
+| Mac with an M1, M2, M3 or later chip (Apple silicon) | `subahead-vlc-<version>-macOS-AppleSilicon.pkg` |
+| Mac with an Intel chip (macOS 12 or later) | `subahead-vlc-<version>-macOS-Intel.pkg` |
+| Ubuntu 22.04, Debian 12, Linux Mint 21 or later (64-bit, Intel or AMD) | `subahead-vlc-<version>-Linux-x64.deb` |
 
 Not sure which Mac you have? Open the Apple menu > **About This Mac**: it says either
 **Chip: Apple M...** or **Processor: ... Intel**.
@@ -33,24 +33,27 @@ The Mac installers are signed and checked by Apple. The Windows one is not signe
 Windows will warn you: choose **More info**, then **Run anyway**.
 
 On Linux, if opening the file does not offer to install it, run
-`sudo apt install ./vlc-whisper-*-Linux-x64.deb` in the folder it is in. It uses the
+`sudo apt install ./subahead-vlc-*-Linux-x64.deb` in the folder it is in. It uses the
 system's own VLC, which it adds if needed, not the Snap or Flatpak one. Other people on
-the same computer can add it to their VLC with the command `vlc-whisper`.
+the same computer can add it to their VLC with the command `subahead-vlc`.
 
 Then open VLC and play something. The first time, Whisper downloads its model (about
 260 MB for `small`, 80 MB for `base`), showing its progress on the video; after
 that it works offline. If you close VLC meanwhile, the download finishes in the background.
 
+Up to version 1.8.1 this was called Whisper Subtitles. Newer versions install over it, and
+keep your settings (except on Linux) and models.
+
 ### Uninstall
 
-- **Windows**: Settings > Apps > Whisper Subtitles for VLC.
-- **macOS**: open **Uninstall Whisper Subtitles** in your Applications folder.
-- **Linux**: `sudo apt remove vlc-whisper`. To delete the models too, first run
-  `vlc-whisper --delete-models`.
+- **Windows**: Settings > Apps > SubAhead for VLC.
+- **macOS**: open **Uninstall SubAhead for VLC** in your Applications folder.
+- **Linux**: `sudo apt remove subahead-vlc`. To delete the models too, first run
+  `subahead-vlc --delete-models`.
 
 ## Settings
 
-**View > Whisper Subtitles** (macOS: **VLC > Extensions**):
+**View > SubAhead** (macOS: **VLC > Extensions**):
 
 - **Model**: `tiny`, `base`, `small` (default), `medium`, `large-v3`. Bigger is
   more accurate and slower. It runs on your graphics card if that works well (NVIDIA, AMD

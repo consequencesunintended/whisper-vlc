@@ -1,4 +1,4 @@
--- Background loop for Whisper Subtitles, loaded by VLC as an extra interface.
+-- Background loop for SubAhead, loaded by VLC as an extra interface.
 -- Tells helper.py where playback is (state.txt) and draws the lines it
 -- appends to cues.txt. Extensions have no timer, hence a separate script.
 

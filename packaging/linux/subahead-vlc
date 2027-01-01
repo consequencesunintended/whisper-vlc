@@ -1,0 +1,5 @@
+#!/bin/sh
+# Adds SubAhead to the VLC of whoever runs this. The package already
+# does it for the people who are logged in when it is installed.
+#   subahead-vlc [--uninstall | --delete-models]
+exec /usr/lib/subahead-vlc/whisper-subs "${1:---install}"

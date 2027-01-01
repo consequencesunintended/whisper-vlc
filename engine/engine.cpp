@@ -1,4 +1,4 @@
-// Whisper Subtitles engine: whisper.cpp as a small program that helper.py talks to.
+// SubAhead engine: whisper.cpp as a small program that helper.py talks to.
 // Running apart from the helper, a graphics driver that crashes or hangs takes only
 // this down, and the helper starts another one on the processor.
 //

@@ -1,4 +1,4 @@
-"""Whisper Subtitles helper: started by the VLC loop script, not by hand.
+"""SubAhead helper: started by the VLC loop script, not by hand.
 
 Reads state.txt (what VLC is playing and where), decodes the audio just ahead
 of playback, runs it through Whisper (engine/) and appends timed lines to cues.txt.
@@ -654,7 +654,7 @@ def run():
             emit(f"R\t{sid}")
         except Exception as e:
             log.exception("failed")
-            emit(f"M\t{sid}\tWhisper Subtitles: {clean(e)[:120]}")
+            emit(f"M\t{sid}\tSubAhead: {clean(e)[:120]}")
             failed = sid
 
 

@@ -1,4 +1,4 @@
--- Whisper Subtitles: settings panel (View > Whisper Subtitles).
+-- SubAhead: settings panel (View > SubAhead).
 -- The work is done by lua/intf/whisper_subs_loop.lua and helper.py; this
 -- panel only edits the settings file they share.
 
@@ -16,9 +16,9 @@ end
 
 function descriptor()
   return {
-    title = "Whisper Subtitles",
+    title = "SubAhead",
     version = "1.0",
-    shortdesc = "Whisper Subtitles",
+    shortdesc = "SubAhead",
     description = "Live translated subtitles, generated locally with Whisper.",
     capabilities = {},
   }
@@ -130,7 +130,7 @@ end
 
 function activate()
   local s = load_settings()
-  dlg = vlc.dialog("Whisper Subtitles")
+  dlg = vlc.dialog("SubAhead")
   dlg:add_label("Model (bigger = better, slower):", 1, 1, 1, 1)
   model_dd = dlg:add_dropdown(2, 1, 1, 1)
   fill(model_dd, MODELS, s.model)

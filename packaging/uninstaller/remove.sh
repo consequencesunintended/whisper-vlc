@@ -1,12 +1,12 @@
 #!/bin/bash
-# The work behind "Uninstall Whisper Subtitles.app".
+# The work behind "Uninstall SubAhead for VLC.app".
 #   remove.sh list-models     print where downloaded models are, if there are any
 #   remove.sh user [models]   as the user: take it out of VLC
 #   remove.sh system <pid>    as root: delete the programs, and the app itself
 #                             once the process <pid> (the app) has ended
 set -euo pipefail
 program="/Library/Application Support/WhisperSubtitles"
-app="/Applications/Uninstall Whisper Subtitles.app"
+app="/Applications/Uninstall SubAhead for VLC.app"
 id=io.github.consequencesunintended.whisper-vlc
 
 case "$1" in

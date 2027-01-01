@@ -1,5 +1,0 @@
-#!/bin/sh
-# Adds Whisper Subtitles to the VLC of whoever runs this. The package already
-# does it for the people who are logged in when it is installed.
-#   vlc-whisper [--uninstall | --delete-models]
-exec /usr/lib/vlc-whisper/whisper-subs "${1:---install}"

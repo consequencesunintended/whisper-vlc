@@ -16,9 +16,12 @@ and open it:
 
 | Computer | File |
 | --- | --- |
-| Windows (64-bit) | `WhisperSubtitles-<version>-Windows-x64.exe` |
-| Mac with Apple silicon (M1 or later) | `WhisperSubtitles-<version>-macOS-AppleSilicon.pkg` |
-| Mac with an Intel processor (macOS 12 or later) | `WhisperSubtitles-<version>-macOS-Intel.pkg` |
+| Windows PC (64-bit, Intel or AMD) | `WhisperSubtitles-<version>-Windows-x64.exe` |
+| Mac with an M1, M2, M3 or later chip (Apple silicon) | `WhisperSubtitles-<version>-macOS-AppleSilicon.pkg` |
+| Mac with an Intel chip (macOS 12 or later) | `WhisperSubtitles-<version>-macOS-Intel.pkg` |
+
+Not sure which Mac you have? Open the Apple menu > **About This Mac**: it says either
+**Chip: Apple M...** or **Processor: ... Intel**.
 
 If the Apple silicon file is missing, its build is still waiting for a machine at GitHub.
 It is added to the same release when it is done.

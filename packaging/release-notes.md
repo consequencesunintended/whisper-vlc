@@ -1,9 +1,11 @@
 Live English subtitles in VLC, translated on your own computer with Whisper.
 
 **Which file?**
-- Windows (64-bit): the file ending in `Windows-x64.exe`
-- Mac with an Intel processor, macOS 12 or later: the file ending in `macOS-Intel.pkg`
-- Mac with Apple silicon: the file ending in `macOS-AppleSilicon.pkg` (added when its build finishes)
+- Windows PC (64-bit, Intel or AMD): the file ending in `Windows-x64.exe`
+- Mac with an M1, M2, M3 or later chip (Apple silicon): the file ending in `macOS-AppleSilicon.pkg` (added when its build finishes)
+- Mac with an Intel chip, macOS 12 or later: the file ending in `macOS-Intel.pkg`
+
+Not sure which Mac you have? Open the Apple menu > **About This Mac**: it says either **Chip: Apple M...** or **Processor: ... Intel**.
 
 Close VLC, open the file, then start VLC and play a video. The first video downloads the Whisper model.
 

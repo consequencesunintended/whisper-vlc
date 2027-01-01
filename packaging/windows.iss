@@ -82,7 +82,6 @@ function NextButtonClick(CurPageID: Integer): Boolean;
 var Code: Integer;
 begin
   Result := True;
-  { Without anyone to ask, "small" is kept and VLC mentions the better one later. }
   if (CurPageID = ModelPage.ID) and not WizardSilent then
     Exec(ExpandConstant('{app}\subahead.exe'), '--use-model ' + ModelName(ModelPage.SelectedValueIndex), '', SW_SHOW, ewWaitUntilTerminated, Code);
 end;

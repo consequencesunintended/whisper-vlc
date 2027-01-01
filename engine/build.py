@@ -57,7 +57,8 @@ def build(target, work):
         redist = max(Path(vs).glob("VC/Redist/MSVC/14.*/x64"))
         for f in ("*.CRT/msvcp140.dll", "*.CRT/vcruntime140.dll", "*.CRT/vcruntime140_1.dll", "*.OpenMP/vcomp140.dll"):
             shutil.copy(next(redist.glob(f)), target)
-    for f in (HERE / "vad.bin", HERE / "check.raw", *HERE.glob("shapes/*.shape")):
+    shapes = HERE.glob("shapes/*.shape") if os.name == "nt" else []  # for its installer
+    for f in (HERE / "vad.bin", HERE / "check.raw", *shapes):
         shutil.copy(f, target)
     shutil.copy(source / "LICENSE", target / "LICENSE.txt")
 

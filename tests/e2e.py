@@ -73,7 +73,6 @@ def attempt(name, extra, limit, as_app=False):
     ours = [x for x in log if "whisper" in x.lower()]
     print("--- state.txt\n" + read("state.txt"))
     print("--- cues.txt\n" + read("cues.txt"))
-    print("--- speed.txt\n" + read("speed.txt"))
     print("--- helper.log\n" + read("helper.log")[-6000:])
     print("--- VLC log\n" + "\n".join(ours[-40:] if ok else [x[:300] for x in log[4:60] + ["..."] + log[-90:]]))
     return ok and not any("Error loading script" in x or "whisper_subs:" in x for x in ours)
@@ -84,7 +83,6 @@ settings = APP / "settings.txt"
 settings.write_text(read("settings.txt").replace("lookahead=6", "lookahead=5"), "utf-8")
 print("command:", read("command.txt"))
 print("settings:", read("settings.txt"))
-print("speed, as the installer found it:", read("speed.txt"))
 mac = sys.platform == "darwin"
 passed = attempt("normal", [] if mac else ["--no-qt-privacy-ask"], 150, as_app=mac)
 if not passed:
@@ -92,6 +90,4 @@ if not passed:
     attempt("no-interface", ["-I", "dummy"], 90)
     if mac:
         attempt("without-extension", ["--extraintf="], 20, as_app=True)
-if "model=" not in read("speed.txt"):
-    sys.exit("Nobody found out how fast this computer is")
 sys.exit(0 if passed else "FAILED")

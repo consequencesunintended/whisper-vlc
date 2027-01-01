@@ -8,7 +8,6 @@ Exits by itself once VLC stops updating state.txt.
 import errno
 import logging
 import os
-import platform
 import queue
 import re
 import shutil
@@ -52,9 +51,7 @@ REPO, REVISION = "ggerganov/whisper.cpp", "5359861c739e955e79d9a303bcbc70fb98895
 # Compressed versions, which translate as well as the full ones. There is no q8 large-v3.
 MODELS = {"tiny": "ggml-tiny-q8_0.bin", "base": "ggml-base-q8_0.bin", "small": "ggml-small-q8_0.bin",
           "medium": "ggml-medium-q8_0.bin", "large-v3": "ggml-large-v3-q5_0.bin"}
-# Intel Macs are 2020 or older, and "small" is too slow for many of them.
-DEFAULT = "base" if sys.platform == "darwin" and platform.machine() == "x86_64" else "small"
-MEGABYTES = {"small": 264, "medium": 823, "large-v3": 1081}  # those worth recommending
+MEGABYTES = {"small": 264, "medium": 823, "large-v3": 1081}  # those the Windows installer offers
 OLD = "-old"  # marks models of version 1.6 and before, which used another engine
 IDLE_EXIT = 60  # seconds without a VLC update (pausing still updates)
 log = logging.getLogger("whisper_subs")
@@ -96,11 +93,9 @@ def read_pairs(name):
     return dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
 
 
-def write_speed(**changes):
-    """speed.txt: model=<the best this computer can run>, size=<its MB> and, if the
-    viewer should hear of it, hint=next (during the next video) or hint=now."""
-    pairs = {**read_pairs("speed.txt"), **changes}
-    (DIR / "speed.txt").write_text("".join(f"{k}={v}\n" for k, v in pairs.items() if v), "utf-8")
+def recommend(name):
+    """For the Windows installer and the settings panel."""
+    (DIR / "speed.txt").write_text(f"model={name}\nsize={MEGABYTES[name]}\n", "utf-8")
 
 
 def media_path(uri):
@@ -533,16 +528,12 @@ class Whisper:
         return out
 
 
-def measure(anyway=True):
+def measure():
     """Finds the most accurate model that this computer runs with time to spare, and
     notes it in speed.txt. Nothing is downloaded for this: see "time" in engine.cpp."""
-    devices, best = Whisper.graphics(), DEFAULT
-    if not devices and not anyway:
-        return
-    devices.append(-1)
-    names = list(MODELS)
-    for name in names[names.index(DEFAULT) + 1:]:
-        if name not in MEGABYTES or shutil.disk_usage(Path.home()).free < 3e6 * MEGABYTES[name]:
+    devices, best = Whisper.graphics() + [-1], "small"
+    for name in ("medium", "large-v3"):
+        if shutil.disk_usage(Path.home()).free < 3e6 * MEGABYTES[name]:
             break
         for device in devices:
             took = time_model(name, device)
@@ -552,7 +543,7 @@ def measure(anyway=True):
         else:
             break
         best, devices = name, [device]
-    write_speed(model=best, size=MEGABYTES.get(best))
+    recommend(best)
 
 
 SPARE = 1.5  # seconds for a clip. Less than COMFORTABLE, as this is only an estimate.
@@ -580,16 +571,7 @@ def download(name, bar):
 
 
 def load_model(name, bar):
-    # If the installer could not find out how fast this computer is, do so now, while
-    # the download leaves it idle.
-    timing = None
-    if "model" not in read_pairs("speed.txt"):
-        timing = threading.Thread(target=measure, daemon=True)
-        timing.start()
-    path = download(name, bar)
-    if timing:
-        timing.join()
-    return Whisper(path)
+    return Whisper(download(name, bar))
 
 
 class Background:
@@ -626,32 +608,12 @@ def plain_downloads():
     constants.HF_HUB_DISABLE_XET = True
 
 
-def advice(model_name, new_video):
-    """Tells once that a better model would run here, but not during the first video,
-    and not to those who have been in the settings already."""
-    speed = read_pairs("speed.txt")
-    names, hint = list(MODELS), speed.get("hint")
-    if not new_video or not hint or speed.get("model") not in names:
-        return []
-    if "wait" in read_pairs("settings.txt") or names.index(speed["model"]) <= names.index(model_name):
-        write_speed(hint=None)
-    elif hint == "next":
-        write_speed(hint="now")
-    else:
-        write_speed(hint=None)
-        return [f"Your computer can probably run a more accurate model, '{speed['model']}'. To change it: {SETTINGS}"]
-    return []
-
-
-SETTINGS = "VLC > Extensions > SubAhead" if sys.platform == "darwin" else "View > SubAhead"
-
-
 def check_advice(model, name):
     """The estimate can be wrong. Then take it back."""
-    if model.context == "full" or name == DEFAULT or read_pairs("speed.txt").get("model") != name:
+    if model.context == "full" or name == "small" or read_pairs("speed.txt").get("model") != name:
         return []
-    write_speed(model=DEFAULT, size=MEGABYTES.get(DEFAULT), hint=None)
-    return [f"'{name}' turns out to be slow on this computer. To go back to '{DEFAULT}': {SETTINGS}"]
+    recommend("small")
+    return [f"'{name}' turns out to be slow on this computer. To go back to 'small': View > SubAhead"]
 
 
 class Language:
@@ -774,8 +736,6 @@ def run():
                     reader.close()
                     reader = None
                 source = (state["uri"], state["audio"], state["language"])
-                new_video = not language or language.source[0] != source[0]
-                notices += advice(model_name, new_video)
                 if not language or language.source != source:
                     language = Language(source, None if state["language"] == "auto" else state["language"])
                 reader = AudioReader(state["uri"], state["audio"], state["time"])
@@ -824,20 +784,15 @@ def main():
     sys.stderr = sys.stderr or open(os.devnull, "w")
     if FROZEN and len(sys.argv) > 1:
         if sys.argv[1] == "--use-model":  # chosen in the Windows installer
-            install.set_model(sys.argv[2])
-            return write_speed(hint=None)
+            return install.set_model(sys.argv[2])
         move_models()
         if sys.argv[1] == "--delete-models":
             return delete_models(*MODELS, *(name + OLD for name in MODELS))
-        new = not (DIR / "settings.txt").exists()
         install.packaged(sys.argv[1])
         if sys.argv[1] == "--install":
             list_models()
-            if new:
-                write_speed(hint="next")
-            # Installers on a Mac or Linux may run where the graphics card is out of
-            # reach. Then this is left for the first video.
-            measure(anyway=os.name == "nt")
+            if os.name == "nt":  # other installers cannot ask anything afterwards
+                measure()
         return
     if hasattr(signal, "pthread_sigmask"):
         # VLC starts us with signals blocked, which would make `kill` do nothing.

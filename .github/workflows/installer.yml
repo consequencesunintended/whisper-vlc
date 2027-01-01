@@ -171,7 +171,6 @@ jobs:
           [Windows.Forms.SendKeys]::SendWait("{ENTER}"); Start-Sleep 3
           Get-Content $settings
           if (!(Select-String "model=medium" $settings)) { throw "choice not saved" }
-          if (Select-String "hint" "$folder\speed.txt") { throw "would mention it again" }
           & "$env:LOCALAPPDATA\Programs\SubAhead\subahead.exe" --use-model small | Out-Null
           (Get-Content $settings) -replace "lookahead=5", "lookahead=6" | Set-Content $settings
       - name: Install VLC and the extension (macOS)

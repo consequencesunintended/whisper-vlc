@@ -61,7 +61,8 @@ def attempt(name, extra, limit, as_app=False):
     ok, deadline = False, time.time() + limit
     while time.time() < deadline and vlc.poll() is None and not ok:
         time.sleep(1)
-        ok = "madrid" in read("cues.txt").lower()
+        # One is enough: the smallest models do not get every sentence right.
+        ok = any(word in read("cues.txt").lower() for word in ("tomato", "madrid", "beach"))
     # Take pictures through one whole loop of the clip.
     for i in range(6 if ok else 1):
         time.sleep(3)
@@ -77,6 +78,9 @@ def attempt(name, extra, limit, as_app=False):
     return ok and not any("Error loading script" in x or "whisper_subs:" in x for x in ours)
 
 
+# The installer tests change this, to see that an update keeps it.
+settings = APP / "settings.txt"
+settings.write_text(read("settings.txt").replace("lookahead=6", "lookahead=5"), "utf-8")
 print("command:", read("command.txt"))
 print("settings:", read("settings.txt"))
 mac = sys.platform == "darwin"

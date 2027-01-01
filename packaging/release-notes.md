@@ -7,9 +7,8 @@ Live English subtitles in VLC, translated on your own computer with Whisper.
 
 Close VLC, open the file, then start VLC and play a video. The first video downloads the Whisper model.
 
-The installers are not code-signed, so expect a warning:
+The Mac installers are signed and checked by Apple. The Windows one is not signed yet, so expect a warning:
 - Windows: **More info**, then **Run anyway**.
-- macOS: close the warning, then **System Settings > Privacy & Security > Open Anyway**.
 
 To change settings or turn the subtitles off: **View > Whisper Subtitles** on Windows, **VLC > Extensions > Whisper Subtitles** on a Mac.
 

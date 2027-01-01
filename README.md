@@ -23,11 +23,8 @@ and open it:
 If the Apple silicon file is missing, its build is still waiting for a machine at GitHub.
 It is added to the same release when it is done.
 
-The installers are not code-signed, so your system will warn you the first time:
-
-- **Windows**: choose **More info**, then **Run anyway**.
-- **macOS**: close the warning, open **System Settings > Privacy & Security**, scroll
-  down and choose **Open Anyway**.
+The Mac installers are signed and checked by Apple. The Windows one is not signed yet, so
+Windows will warn you: choose **More info**, then **Run anyway**.
 
 Then open VLC and play something. The first time, Whisper downloads its model (about
 260 MB for `small`, 80 MB for `base`), showing its progress on the video; after
@@ -94,13 +91,16 @@ VLC extensions cannot read audio or run on a timer, so there are three parts:
 
 ## Code signing policy
 
-The installers are **not signed yet**. This is the policy for when they are.
+The Mac installers are signed, from version 1.7.1 on. The Windows installer is **not
+signed yet**; this is also the policy for when it is.
 
 - **What is signed**: only installers that GitHub Actions builds from this repository, for
-  a published release.
+  a published release or to try one out before it.
 - **Committers and reviewers**: [touchthemirror](https://github.com/touchthemirror)
 - **Approvers**: [touchthemirror](https://github.com/touchthemirror), who approves each
   release by hand.
+- **Mac certificate**: an Apple Developer ID of the maintainer. Apple also scans each
+  installer for malware (notarization).
 - **Windows certificate**: we plan to apply to [SignPath Foundation](https://signpath.org/).
   If accepted: free code signing provided by [SignPath.io](https://signpath.io/),
   certificate by [SignPath Foundation](https://signpath.org/).
@@ -122,7 +122,8 @@ GitHub Actions builds the installers on every push, installs each one, and plays
 Spanish clip in VLC to check that the English comes out. To publish a release, update
 `VERSION` and create a release on GitHub with a new tag such as `1.0.1`; the installers
 are added to it as they pass. To add them from a build that already ran, use the
-**Publish installers** workflow.
+**Publish installers** workflow with a build that was started by hand or by a tag: the
+Mac installers of other builds are not signed.
 
 The libraries are locked in `packaging/requirements.txt`, so they only get security fixes
 when that file is refreshed. Do that before a release, with the command at its top.

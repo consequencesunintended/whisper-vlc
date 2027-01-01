@@ -88,6 +88,8 @@ jobs:
             trap 'packaging/keychain.sh remove' EXIT
             packaging/keychain.sh add
             export SIGN=1
+          elif [[ $GITHUB_REF == refs/tags/* ]]; then
+            echo "::error::A release must be signed, but the secret APPLE_CERTIFICATES is missing"; exit 1
           else echo "::notice::Not signed"; fi
           # These logs are public, so leave out whose certificate it is.
           packaging/macos.sh "$(cat VERSION)" ${{ inputs.label }} ${{ inputs.max_macos }} 2>&1 |

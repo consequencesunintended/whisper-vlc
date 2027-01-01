@@ -91,7 +91,7 @@ VLC extensions cannot read audio or run on a timer, so there are three parts:
 
 ## Code signing policy
 
-The Mac installers are signed, from version 1.7.1 on. The Windows installer is **not
+The Mac installers are signed, from version 1.8.0 on. The Windows installer is **not
 signed yet**; this is also the policy for when it is.
 
 - **What is signed**: only installers that GitHub Actions builds from this repository, for

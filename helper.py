@@ -39,11 +39,14 @@ else:
     ENGINE = DIR / "engine"
 RATE = 16000
 if os.name == "nt":
-    STORE = Path(os.environ["LOCALAPPDATA"]) / "WhisperSubtitles/models"
+    STORE = Path(os.environ["LOCALAPPDATA"]) / "SubAhead/models"
+    OLD_STORE = STORE.parents[1] / "WhisperSubtitles/models"  # up to version 1.9.0
 elif sys.platform == "darwin":
-    STORE = Path.home() / "Library/Application Support/WhisperSubtitles/models"
+    STORE = Path.home() / "Library/Application Support/SubAhead/models"
+    OLD_STORE = STORE.parents[1] / "WhisperSubtitles/models"
 else:
-    STORE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "whisper-subtitles"
+    STORE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "subahead"
+    OLD_STORE = STORE.with_name("whisper-subtitles")
 REPO, REVISION = "ggerganov/whisper.cpp", "5359861c739e955e79d9a303bcbc70fb988958b1"
 # Compressed versions, which translate as well as the full ones. There is no q8 large-v3.
 MODELS = {"tiny": "ggml-tiny-q8_0.bin", "base": "ggml-base-q8_0.bin", "small": "ggml-small-q8_0.bin",
@@ -233,6 +236,18 @@ class LoadStatus:
     def loop(self):
         while not self.stop.wait(1):
             self.show()
+
+
+def move_models():
+    """Keeps what earlier versions downloaded."""
+    if not OLD_STORE.is_dir() or STORE.exists():
+        return
+    try:
+        STORE.parent.mkdir(parents=True, exist_ok=True)
+        OLD_STORE.rename(STORE)
+        OLD_STORE.parent.rmdir()  # only if it is empty
+    except OSError as e:
+        log.info("moving the models: %s", e)
 
 
 def remove_leftovers():
@@ -663,6 +678,7 @@ def main():
     sys.stdout = sys.stdout or open(os.devnull, "w")
     sys.stderr = sys.stderr or open(os.devnull, "w")
     if FROZEN and len(sys.argv) > 1:
+        move_models()
         if sys.argv[1] == "--delete-models":
             return delete_models(*MODELS, *(name + OLD for name in MODELS))
         install.packaged(sys.argv[1])
@@ -677,6 +693,7 @@ def main():
                         encoding="utf-8", format="%(asctime)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
     (DIR / "cues.txt").write_text("")
+    move_models()
     threading.Thread(target=heartbeat, daemon=True).start()
     run()
 

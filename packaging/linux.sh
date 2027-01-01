@@ -1,12 +1,12 @@
 #!/bin/bash
-# Turns dist/whisper-subs/ into dist/subahead-vlc-<version>-Linux-x64.deb
+# Turns dist/subahead/ into dist/subahead-vlc-<version>-Linux-x64.deb
 # Usage: linux.sh <version>
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=$1 root=build/deb
 rm -rf "$root"
 mkdir -p "$root"/{DEBIAN,usr/lib,usr/bin,usr/share/doc/subahead-vlc}
-cp -a dist/whisper-subs "$root/usr/lib/subahead-vlc"
+cp -a dist/subahead "$root/usr/lib/subahead-vlc"
 install -m 755 packaging/linux/subahead-vlc "$root/usr/bin/"
 install -m 755 packaging/linux/{postinst,prerm} "$root/DEBIAN/"
 ln -s ../../../lib/subahead-vlc/licenses/LICENSE "$root/usr/share/doc/subahead-vlc/copyright"

@@ -1,4 +1,4 @@
-"""Bundles the helper, Python and the engine in build/engine into dist/whisper-subs/."""
+"""Bundles the helper, Python and the engine in build/engine into dist/subahead/."""
 import os
 import re
 import shutil
@@ -13,7 +13,7 @@ sep = os.pathsep
 subprocess.run([
     sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--onedir",
     "--workpath", str(ROOT / "build/pyinstaller"),
-    "--name", "whisper-subs", "--paths", str(ROOT),
+    "--name", "subahead", "--paths", str(ROOT),
     "--add-data", f"{ROOT / 'lua'}{sep}lua",
     "--add-data", f"{ROOT / 'build/engine'}{sep}engine",
     "--collect-all", "av",
@@ -26,7 +26,7 @@ subprocess.run([
 ], check=True, cwd=ROOT)
 
 # License texts of everything bundled. THIRD_PARTY_LICENSES.md says what is what.
-out = ROOT / "dist/whisper-subs/licenses"
+out = ROOT / "dist/subahead/licenses"
 shutil.copytree(ROOT / "packaging/licenses", out)
 for f in ("LICENSE", "THIRD_PARTY_LICENSES.md"):
     shutil.copy(ROOT / f, out)
@@ -34,7 +34,7 @@ shutil.copy(ROOT / "build/engine/LICENSE.txt", out / "whisper.cpp.txt")
 python = [Path(sys.base_prefix) / "LICENSE.txt", Path(sysconfig.get_path("stdlib")) / "LICENSE.txt"]
 shutil.copy(next(f for f in python if f.exists()), out / "python.txt")
 if sys.platform == "linux":
-    inside = ROOT / "dist/whisper-subs/_internal"
+    inside = ROOT / "dist/subahead/_internal"
     # The engine's libraries are in engine/. The rest must be those of the computer
     # it runs on: graphics drivers and the C library do not work with older ones.
     for f in inside.iterdir():

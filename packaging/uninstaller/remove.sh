@@ -5,23 +5,23 @@
 #   remove.sh system <pid>    as root: delete the programs, and the app itself
 #                             once the process <pid> (the app) has ended
 set -euo pipefail
-program="/Library/Application Support/WhisperSubtitles"
+program="/Library/Application Support/SubAhead"
 app="/Applications/Uninstall SubAhead for VLC.app"
 id=io.github.consequencesunintended.whisper-vlc
 
 case "$1" in
 list-models)
   # The second place is that of version 1.6 and before.
-  ls -d "$HOME/Library/Application Support/WhisperSubtitles/models"/*.bin \
+  ls -d "$HOME/Library/Application Support/SubAhead/models"/*.bin \
     ~/.cache/huggingface/hub/models--Systran--faster-whisper-* 2>/dev/null || true
   ;;
 user)
   # The helper stays around for a minute after VLC closes.
-  pkill -x -U "$(id -u)" whisper-subs || true
+  pkill -x -U "$(id -u)" subahead || true
   pkill -x -U "$(id -u)" whisper-engine || true
-  if [ -x "$program/whisper-subs" ]; then
-    if [ "${2:-}" = models ]; then "$program/whisper-subs" --delete-models; fi
-    "$program/whisper-subs" --uninstall
+  if [ -x "$program/subahead" ]; then
+    if [ "${2:-}" = models ]; then "$program/subahead" --delete-models; fi
+    "$program/subahead" --uninstall
   fi
   ;;
 system)

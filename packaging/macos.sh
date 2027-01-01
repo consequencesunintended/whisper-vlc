@@ -1,5 +1,5 @@
 #!/bin/bash
-# Turns dist/whisper-subs/ into dist/subahead-vlc-<version>-macOS-<label>.pkg
+# Turns dist/subahead/ into dist/subahead-vlc-<version>-macOS-<label>.pkg
 # Usage: macos.sh <version> <label> <newest macOS it may require>
 # Signed and checked by Apple if SIGN=1, which needs keychain.sh and APPLE_API_KEY,
 # APPLE_API_KEY_ID and APPLE_API_ISSUER.
@@ -27,12 +27,12 @@ sign() { codesign --force --options runtime "${sign[@]}" "$1" 2>&1 | grep -v "re
 count=0
 while IFS= read -r -d '' f; do
   if [[ $(file -b "$f") == Mach-O* ]]; then sign "$f"; count=$((count + 1)); fi
-done < <(find dist/whisper-subs -type f -print0)
+done < <(find dist/subahead -type f -print0)
 echo "Signed $count files"
-codesign -dvv dist/whisper-subs/whisper-subs 2>&1 | grep -E "flags|Authority|Timestamp|TeamIdentifier"
+codesign -dvv dist/subahead/subahead 2>&1 | grep -E "flags|Authority|Timestamp|TeamIdentifier"
 
 # The oldest macOS that every bundled library supports.
-needs=$(find dist/whisper-subs -type f \( -name '*.so' -o -name '*.dylib' -o -name Python -o -name whisper-subs -o -name whisper-engine \) -print0 |
+needs=$(find dist/subahead -type f \( -name '*.so' -o -name '*.dylib' -o -name Python -o -name subahead -o -name whisper-engine \) -print0 |
   while IFS= read -r -d '' f; do
     v=$(otool -arch "$arch" -l "$f" | awk '/LC_BUILD_VERSION/{b=1} /LC_VERSION_MIN_MACOSX/{m=1} b&&$1=="minos"{print $2; exit} m&&$1=="version"{print $2; exit}')
     echo "${v:-0} $f"
@@ -47,10 +47,20 @@ user=$(stat -f %Su /dev/console)
 cd /
 # Its name up to version 1.8.1.
 rm -rf "/Applications/Uninstall Whisper Subtitles.app"
-exec sudo -H -u "$user" "/Library/Application Support/WhisperSubtitles/whisper-subs" --install
+sudo -H -u "$user" "/Library/Application Support/SubAhead/subahead" --install
+status=$?
+# The folder of versions up to 1.9.0.
+if [ $status = 0 ]; then rm -rf "/Library/Application Support/WhisperSubtitles"; fi
+exit $status
 P
 chmod +x build/scripts/postinstall
-pkgbuild --root dist/whisper-subs --install-location "/Library/Application Support/WhisperSubtitles" \
+# Otherwise macOS may install Python over a copy it finds elsewhere on the disk.
+pkgbuild --analyze --root dist/subahead build/main.plist
+for ((i = 0; ; i++)); do
+  plutil -extract "$i" xml1 -o /dev/null build/main.plist 2>/dev/null || break
+  plutil -replace "$i.BundleIsRelocatable" -bool NO build/main.plist
+done
+pkgbuild --root dist/subahead --component-plist build/main.plist --install-location "/Library/Application Support/SubAhead" \
   --identifier io.github.consequencesunintended.whisper-vlc --version "$version" \
   --scripts build/scripts build/component.pkg
 

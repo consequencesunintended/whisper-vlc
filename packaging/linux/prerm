@@ -1,8 +1,8 @@
 #!/bin/sh
 set -e
-program=/usr/lib/subahead-vlc/whisper-subs
+program=/usr/lib/subahead-vlc/subahead
 # The helper outlives VLC by a minute.
-pkill -x whisper-subs || true
+pkill -x subahead || true
 pkill -x whisper-engine || true
 [ "$1" = remove ] || exit 0
 getent passwd | while IFS=: read -r name _ uid _ _ home _; do

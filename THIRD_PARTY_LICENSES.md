@@ -4,8 +4,8 @@ The code in this repository is under the [MIT license](LICENSE). The installers 
 contain the software below, which keeps its own license. The full texts are installed with
 the program, in its `licenses` folder:
 
-- Windows: `%LOCALAPPDATA%\Programs\WhisperSubtitles\licenses`
-- macOS: `/Library/Application Support/WhisperSubtitles/licenses`
+- Windows: `%LOCALAPPDATA%\Programs\SubAhead\licenses`
+- macOS: `/Library/Application Support/SubAhead/licenses`
 - Linux: `/usr/lib/subahead-vlc/licenses`
 
 Texts that the packages do not carry themselves are kept in

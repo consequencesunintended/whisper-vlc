@@ -78,8 +78,8 @@ jobs:
       - name: Bundle
         run: |
           python packaging/build.py
-          test ! -e dist/whisper-subs/_internal/PIL
-          du -sh dist/whisper-subs
+          test ! -e dist/subahead/_internal/PIL
+          du -sh dist/subahead
 
       - name: Windows installer
         if: runner.os == 'Windows'
@@ -127,14 +127,17 @@ jobs:
         shell: pwsh
         run: |
           choco install vlc -y --no-progress
-          # An update from the version before the name changed must keep the settings.
+          # An update from the version before the name changed must keep settings and models.
           Invoke-WebRequest "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v1.8.1/vlc-whisper-1.8.1-Windows-x64.exe" -OutFile old.exe
           Start-Process .\old.exe "/VERYSILENT /SUPPRESSMSGBOXES" -Wait
           $settings = "$env:APPDATA\vlc\whisper_subs\settings.txt"
           (Get-Content $settings) -replace "lookahead=5", "lookahead=6" | Set-Content $settings
+          New-Item -Force "$env:LOCALAPPDATA\WhisperSubtitles\models\a-model" | Out-Null
           $p = Start-Process (Get-Item dist\subahead-vlc-*-Windows-x64.exe).FullName "/VERYSILENT /SUPPRESSMSGBOXES /LOG=setup.log" -PassThru -Wait
           Get-Content setup.log -Tail 15
           if (!(Select-String "lookahead=6" $settings)) { throw "settings lost" }
+          if (!(Test-Path "$env:LOCALAPPDATA\SubAhead\models\a-model")) { throw "models lost" }
+          foreach ($d in "$env:LOCALAPPDATA\WhisperSubtitles", "$env:LOCALAPPDATA\Programs\WhisperSubtitles") { if (Test-Path $d) { throw "$d left behind" } }
           $apps = Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* | Where-Object DisplayName -match "Whisper|SubAhead"
           $apps | Format-List DisplayName, DisplayVersion
           if (@($apps).Count -ne 1 -or $apps.DisplayName -notmatch "SubAhead") { throw "not one entry in Settings > Apps" }
@@ -147,25 +150,34 @@ jobs:
           sudo xattr -dr com.apple.quarantine /Applications/VLC.app
           # Same for the album art question VLC asks on its first launch.
           defaults write org.videolan.vlc VLCFirstRun -date "2026-01-01 00:00:00 +0000"
-          # An update from the version before the name changed must keep the settings.
+          # An update from the version before the name changed must keep settings and models.
           curl -sSfL -o old.pkg "https://github.com/$GITHUB_REPOSITORY/releases/download/v1.8.1/vlc-whisper-1.8.1-macOS-${{ inputs.label }}.pkg"
           sudo installer -pkg old.pkg -target /
           settings="$HOME/Library/Application Support/org.videolan.vlc/whisper_subs/settings.txt"
           sed -i '' 's/lookahead=5/lookahead=6/' "$settings"
+          support="Library/Application Support"
+          mkdir -p "$HOME/$support/WhisperSubtitles/models" && touch "$HOME/$support/WhisperSubtitles/models/a-model"
           sudo installer -pkg dist/subahead-vlc-*-macOS-*.pkg -target / -verbose
           grep lookahead=6 "$settings"
+          test -e "$HOME/$support/SubAhead/models/a-model"
+          test ! -e "$HOME/$support/WhisperSubtitles"
+          test ! -e "/$support/WhisperSubtitles"
           ls -d /Applications/Uninstall*
           test ! -e "/Applications/Uninstall Whisper Subtitles.app"
 
       - name: Install VLC and the extension (Linux)
         if: runner.os == 'Linux'
         run: |
-          # The version before the name changed must make way.
-          curl -sSfL -o old.deb "https://github.com/$GITHUB_REPOSITORY/releases/download/v1.8.1/vlc-whisper-1.8.1-Linux-x64.deb"
+          # An update from the version before the program was renamed must keep settings and models.
+          curl -sSfL -o old.deb "https://github.com/$GITHUB_REPOSITORY/releases/download/v1.9.0/subahead-vlc-1.9.0-Linux-x64.deb"
           sudo apt-get install -y -q ./old.deb | tail -3
+          sed -i 's/lookahead=5/lookahead=6/' ~/.local/share/vlc/whisper_subs/settings.txt
+          mkdir -p ~/.cache/whisper-subtitles && touch ~/.cache/whisper-subtitles/a-model
           sudo apt-get install -y -q xvfb mesa-vulkan-drivers ./dist/subahead-vlc-*-Linux-x64.deb | tail -25
-          grep /usr/lib/subahead-vlc/ ~/.local/share/vlc/whisper_subs/command.txt
-          test ! -e /usr/lib/vlc-whisper
+          grep -x /usr/lib/subahead-vlc/subahead ~/.local/share/vlc/whisper_subs/command.txt
+          grep lookahead=6 ~/.local/share/vlc/whisper_subs/settings.txt
+          test -e ~/.cache/subahead/a-model
+          test ! -e ~/.cache/whisper-subtitles
           # A card simulated by the processor, to see that the graphics part loads.
           GGML_VK_VISIBLE_DEVICES=0 /usr/lib/subahead-vlc/_internal/engine/whisper-engine list | tee cards.txt
           grep -q llvmpipe cards.txt
@@ -183,7 +195,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $store = "$env:LOCALAPPDATA\WhisperSubtitles"
+          $store = "$env:LOCALAPPDATA\SubAhead"
           function Big { (Get-ChildItem $store -Recurse -File -ErrorAction SilentlyContinue | Where-Object Length -gt 20MB | Measure-Object).Count }
           if ((Big) -eq 0) { throw "no model to delete" }
           Get-Content "$env:APPDATA\vlc\whisper_subs\models.txt"
@@ -192,23 +204,23 @@ jobs:
           Start-Sleep 8
           Get-Content "$env:APPDATA\vlc\whisper_subs\models.txt"
           if ((Big) -ne 0) { throw "model not deleted" }
-          Start-Process "$env:LOCALAPPDATA\Programs\WhisperSubtitles\unins000.exe" "/VERYSILENT /SUPPRESSMSGBOXES" -Wait
+          Start-Process "$env:LOCALAPPDATA\Programs\SubAhead\unins000.exe" "/VERYSILENT /SUPPRESSMSGBOXES" -Wait
           Start-Sleep 5
           if (Test-Path "$env:APPDATA\vlc\whisper_subs") { throw "left behind" }
-          if (Test-Path "$env:LOCALAPPDATA\Programs\WhisperSubtitles\whisper-subs.exe") { throw "left behind" }
+          if (Test-Path "$env:LOCALAPPDATA\Programs\SubAhead\subahead.exe") { throw "left behind" }
       - name: Uninstall (Linux)
         if: runner.os == 'Linux'
         run: |
           none() { if "$@"; then echo "left behind"; exit 1; fi; }
-          test -n "$(find ~/.cache/whisper-subtitles -size +20M)"
+          test -n "$(find ~/.cache/subahead -size +20M)"
           subahead-vlc --delete-models
-          none test -e ~/.cache/whisper-subtitles
+          none test -e ~/.cache/subahead
           sudo apt-get remove -y -q subahead-vlc | tail -3
           none test -e /usr/lib/subahead-vlc
           none test -e ~/.local/share/vlc/whisper_subs
           none test -e ~/.local/share/vlc/lua/extensions/whisper_subs.lua
           none grep -E '^(lua-intf|extraintf)=.*(whisper|luaintf)' ~/.config/vlc/vlcrc
-          none pgrep -x whisper-subs
+          none pgrep -x subahead
           none pgrep -x whisper-engine
       - name: Uninstall (macOS)
         if: runner.os == 'macOS'
@@ -231,7 +243,7 @@ jobs:
           kill "$pid"; sleep 4
           set -x
           test ! -e "$app"
-          test ! -e "/Library/Application Support/WhisperSubtitles"
+          test ! -e "/Library/Application Support/SubAhead"
           vlc="$HOME/Library/Application Support/org.videolan.vlc"
           test ! -e "$vlc/whisper_subs"
           test ! -e "$vlc/lua/extensions/whisper_subs.lua"
@@ -239,9 +251,9 @@ jobs:
           # (bash does not stop at a failing "! command", hence the function)
           none() { if "$@"; then echo "left behind"; exit 1; fi; }
           none grep -E '^(lua-intf|extraintf)=.*(whisper|luaintf)' "$HOME/Library/Preferences/org.videolan.vlc/vlcrc"
-          test -z "$(find "$HOME/Library/Application Support/WhisperSubtitles" -type f -size +20M)"
+          test -z "$(find "$HOME/Library/Application Support/SubAhead" -type f -size +20M)"
           none grep whisper-vlc <(pkgutil --pkgs)
-          none pgrep -x whisper-subs
+          none pgrep -x subahead
           none pgrep -x whisper-engine
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

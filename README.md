@@ -38,8 +38,8 @@ system's own VLC, which it adds if needed, not the Snap or Flatpak one. Other pe
 the same computer can add it to their VLC with the command `subahead-vlc`.
 
 Whisper needs a model (about 260 MB for `small`, 80 MB for `base`). The Windows installer
-asks which one you want and downloads it. The Mac one starts the download as it finishes.
-On Linux, the first video does. Anything still missing when you play a video is
+asks which one you want and downloads it. The Mac and Linux ones start the download as they
+finish. Anything still missing when you play a video is
 downloaded then, showing its progress on the video. After that it works offline. If you
 close VLC meanwhile, the download finishes in the background.
 

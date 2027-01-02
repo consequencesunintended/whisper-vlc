@@ -8,13 +8,20 @@ now=" $SUDO_USER $(id -un "${PKEXEC_UID:-0}" 2>/dev/null || true) $(loginctl lis
 
 getent passwd | while IFS=: read -r name _ uid _ _ home _; do
   [ "$uid" -ge 1000 ] && [ "$uid" -lt 60000 ] && [ -d "$home" ] || continue
+  here=
   case "$now" in
-    *" $name "*) ;;
+    *" $name "*) here=1 ;;
     *) grep -qsxE "$program|/usr/lib/subahead-vlc/whisper-subs" "$home/.local/share/vlc/whisper_subs/command.txt" || continue ;;
   esac
-  runuser -u "$name" -- env -i HOME="$home" USER="$name" LANG=C.UTF-8 PATH=/usr/bin:/bin "$program" --install </dev/null ||
+  as_user() { runuser -u "$name" -- env -i HOME="$home" USER="$name" LANG=C.UTF-8 PATH=/usr/bin:/bin "$@" </dev/null; }
+  if ! as_user "$program" --install; then
     echo "SubAhead could not be added to the VLC of $name."
+  elif [ "$here" ]; then
+    # Goes on after the installation has finished.
+    as_user setsid "$program" --download >/dev/null 2>&1 &
+  fi
 done
+echo "SubAhead: if the Whisper model is missing, it is being downloaded now, in the background."
 echo "SubAhead: restart VLC and play a video. Settings are under View > SubAhead."
 echo "Other people on this computer can add it to their VLC with the command: subahead-vlc"
 if [ -e /snap/bin/vlc ] || [ -d /var/lib/flatpak/app/org.videolan.VLC ]; then

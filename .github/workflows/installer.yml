@@ -220,6 +220,10 @@ jobs:
           grep lookahead=6 ~/.local/share/vlc/whisper_subs/settings.txt
           test -e ~/.cache/subahead/a-model
           test ! -e ~/.cache/whisper-subtitles
+          # The model must arrive without opening VLC.
+          for i in $(seq 120); do ls ~/.cache/subahead/*.bin 2>/dev/null && break; sleep 1; done
+          echo "after $i s"; cat ~/.local/share/vlc/whisper_subs/download.log
+          ls ~/.cache/subahead/*.bin
           # A card simulated by the processor, to see that the graphics part loads.
           GGML_VK_VISIBLE_DEVICES=0 /usr/lib/subahead-vlc/_internal/engine/whisper-engine list | tee cards.txt
           grep -q llvmpipe cards.txt

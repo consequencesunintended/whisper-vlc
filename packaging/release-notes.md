@@ -8,7 +8,7 @@
 
 Not sure which Mac you have? Open the Apple menu > **About This Mac**: it says either **Chip: Apple M...** or **Processor: ... Intel**.
 
-Close VLC, open the file, then start VLC and play a video. On Windows and Mac the installer also downloads the Whisper model; on Linux the first video does.
+Close VLC, open the file, then start VLC and play a video. The installer also downloads the Whisper model. On Mac and Linux that goes on for a few minutes after it has finished.
 
 The Mac installers are signed and checked by Apple. The Windows one is not signed yet, so expect a warning:
 - Windows: **More info**, then **Run anyway**.

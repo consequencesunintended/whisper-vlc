@@ -569,7 +569,7 @@ def on_disk(name):
 
 
 def installer_downloads():
-    """Whether the program started by the Mac installer is still at it."""
+    """Whether the program started by the Mac or Linux installer is still at it."""
     taken = lock("download.lock")
     if taken:
         taken.close()
@@ -577,7 +577,7 @@ def installer_downloads():
 
 
 def download_after_install():
-    """The Mac installer leaves this running, so that the model is there, or on its way,
+    """The Mac and Linux installers leave this running, so that the model is there, or on its way,
     when the first video is played."""
     keep = lock("download.lock")  # noqa: F841 - held until exit
     settings = read_pairs("settings.txt")

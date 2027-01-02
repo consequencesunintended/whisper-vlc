@@ -143,9 +143,9 @@ specifically requested by the user or the person installing or operating it.
 ## Building
 
 GitHub Actions builds the installers on every push, installs each one, and plays a
-Spanish clip in VLC to check that the English comes out. To publish a release, update
-`VERSION` and create a release on GitHub with a new tag such as `1.0.1`; the installers
-are added to it as they pass. To add them from a build that already ran, use the
+Spanish clip in VLC to check that the English comes out. To publish a release,
+create one on GitHub with a new tag such as `v1.0.1`; the installers are numbered after
+it and added to it as they pass. Other builds get the number after the newest release. To add them from a build that already ran, use the
 **Publish installers** workflow with a build that was started by hand or by a tag: the
 Mac installers of other builds are not signed.
 

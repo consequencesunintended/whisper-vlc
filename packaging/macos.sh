@@ -23,7 +23,19 @@ X
   sign=(--sign - --timestamp=none --entitlements build/unsigned.plist)
   sign_pkg=()
 fi
-sign() { codesign --force --options runtime "${sign[@]}" "$1" 2>&1 | grep -v "replacing existing signature" || true; codesign --verify --strict "$1"; }
+sign() {
+  local try
+  for try in 1 2 3 4 5; do
+    if codesign --force --options runtime "${sign[@]}" "$1" 2> build/codesign.txt; then
+      codesign --verify --strict "$1"
+      return
+    fi
+    cat build/codesign.txt # Apple's time server, for one, is not always there
+    sleep $((try * 5))
+  done
+  echo "::error::Could not sign $1"
+  exit 1
+}
 count=0
 while IFS= read -r -d '' f; do
   if [[ $(file -b "$f") == Mach-O* ]]; then sign "$f"; count=$((count + 1)); fi

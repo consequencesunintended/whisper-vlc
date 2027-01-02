@@ -99,10 +99,14 @@ var Code: Integer;
 begin
   if CurStep = ssPostInstall then begin
     New := not FileExists(Settings + 'settings.txt');
-    WizardForm.StatusLabel.Caption := 'Checking how fast this computer is, up to a minute...';
+    WizardForm.StatusLabel.Caption := 'Checking how fast this computer is. This can take a minute...';
     WizardForm.FilenameLabel.Caption := '';
+    WizardForm.ProgressGauge.Style := npbstMarquee; { keeps moving, so it does not look stuck }
+    WizardForm.Refresh;
     if not Exec(ExpandConstant('{app}\subahead.exe'), '--install', '', SW_SHOW, ewWaitUntilTerminated, Code) or (Code <> 0) then
       RaiseException('SubAhead could not be added to VLC.');
+    WizardForm.ProgressGauge.Style := npbstNormal;
+    Recommend;
     { The folder of versions up to 1.9.0. }
     DelTree(ExpandConstant('{localappdata}\Programs\WhisperSubtitles'), True, True, True);
   end;

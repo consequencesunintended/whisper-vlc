@@ -531,6 +531,8 @@ class Whisper:
 def measure():
     """Finds the most accurate model that this computer runs with time to spare, and
     notes it in speed.txt. Nothing is downloaded for this: see "time" in engine.cpp."""
+    if os.environ.get("SUBAHEAD_TEST_MODEL"):  # for testing the installer without a fast card
+        return recommend(os.environ["SUBAHEAD_TEST_MODEL"])
     devices, best = Whisper.graphics() + [-1], "small"
     for name in ("medium", "large-v3"):
         if shutil.disk_usage(Path.home()).free < 3e6 * MEGABYTES[name]:
@@ -553,7 +555,7 @@ def time_model(name, device):
     """Seconds for a clip, or None if it does not run or is far too slow."""
     try:
         out = subprocess.run([ENGINE_PROGRAM, "time", ENGINE / f"{name}.shape", str(THREADS), str(device)],
-                             capture_output=True, timeout=10 if device < 0 else 40, **ENGINE_OPTIONS)
+                             capture_output=True, timeout=8 if device < 0 else 25, **ENGINE_OPTIONS)
         return float(out.stdout)
     except (OSError, ValueError, subprocess.TimeoutExpired):
         return None

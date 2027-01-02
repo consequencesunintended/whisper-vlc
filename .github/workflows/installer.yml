@@ -148,6 +148,8 @@ jobs:
           Remove-Item $settings, "$folder\speed.txt"
           Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
           New-Item -Force -ItemType Directory e2e | Out-Null
+          # Nothing is fast here, so pretend. Enter alone must then pick the recommended one.
+          $env:SUBAHEAD_TEST_MODEL = "medium"
           Start-Process $setup
           $root = [Windows.Automation.AutomationElement]::RootElement
           $named = { param($in, $name, $scope) $in.FindFirst($scope, (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty, $name))) }
@@ -167,11 +169,10 @@ jobs:
           if ($window) { $window.FindAll("Descendants", [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -Unique }
           if (!$asked) { throw "did not ask for a model" }
           Get-Content "$folder\speed.txt"
-          [Windows.Forms.SendKeys]::SendWait("{DOWN}"); Start-Sleep 1
           [Windows.Forms.SendKeys]::SendWait("{ENTER}"); Start-Sleep 5
           [Windows.Forms.SendKeys]::SendWait("{ENTER}"); Start-Sleep 3
           Get-Content $settings
-          if (!(Select-String "model=medium" $settings)) { throw "choice not saved" }
+          if (!(Select-String "model=medium" $settings)) { throw "recommended model not used" }
           & "$env:LOCALAPPDATA\Programs\SubAhead\subahead.exe" --use-model small | Out-Null
       - name: Install VLC and the extension (macOS)
         if: runner.os == 'macOS'

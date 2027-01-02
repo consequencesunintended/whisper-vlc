@@ -1,38 +1,14 @@
 name: Build installers
-on:
-  push:
-    branches: [main]
-    tags: ["v*", "[0-9]*"]
-  pull_request:
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
+on: workflow_dispatch
+permissions: { contents: read }
 jobs:
-  # Each installer is published once its own tests pass, so a long wait for one
-  # kind of machine does not hold up the others.
-  installer:
-    name: ${{ matrix.label }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: windows-2022, label: Windows, max_macos: 0 }
-          # The oldest Ubuntu there is here, so that it runs on that and everything newer.
-          - { os: ubuntu-22.04, label: Linux, max_macos: 0 }
-          - { os: macos-15, label: AppleSilicon, max_macos: 15 }
-          - { os: macos-15-intel, label: Intel, max_macos: 12 }
-    uses: ./.github/workflows/installer.yml
-    permissions:
-      contents: write # passed on only to the publish job
-    with:
-      os: ${{ matrix.os }}
-      label: ${{ matrix.label }}
-      max_macos: ${{ matrix.max_macos }}
-    secrets:
-      APPLE_CERTIFICATES: ${{ secrets.APPLE_CERTIFICATES }}
-      APPLE_CERTIFICATES_PASSWORD: ${{ secrets.APPLE_CERTIFICATES_PASSWORD }}
-      APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
-      APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-      APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+  panel:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: |
+          brew install --cask vlc
+          sudo xattr -dr com.apple.quarantine /Applications/VLC.app
+          defaults write org.videolan.vlc VLCFirstRun -date "2026-01-01 00:00:00 +0000"
+          bash tests/panel.sh

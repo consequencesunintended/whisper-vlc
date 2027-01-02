@@ -63,9 +63,10 @@ def press_y(vlc):
     return "enabled=" + ("1" if "enabled=1" in read("settings.txt") else "0")
 
 
-def engine_running():
+def ours_running():
     command = ["tasklist"] if sys.platform == "win32" else ["ps", "-A", "-o", "comm="]
-    return "whisper-engine" in subprocess.run(command, capture_output=True, text=True).stdout
+    names = subprocess.run(command, capture_output=True, text=True).stdout
+    return "whisper-engine" in names or "subahead" in names.replace("subahead-vlc", "")
 
 
 def end_engine(vlc):
@@ -89,10 +90,12 @@ def close_vlc(vlc):
         subprocess.run(["xdotool", "search", "--onlyvisible", "--name", "VLC media player", "windowfocus", "--sync", "key", "ctrl+q"])
     for second in range(30):
         time.sleep(1)
-        if vlc.poll() is not None and not engine_running():
+        # The Intel Mac here cannot show video, and VLC itself then sometimes hangs when it
+        # quits, after our script has ended.
+        if not ours_running() and (vlc.poll() is not None or sys.platform == "darwin"):
             print(f"everything ended after {second + 1} s")
             return True
-    print("VLC:", vlc.poll(), "engine running:", engine_running())
+    print("VLC:", vlc.poll(), "ours running:", ours_running())
     return False
 
 

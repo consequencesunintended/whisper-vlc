@@ -1,7 +1,7 @@
 # Opens the settings panel on a Mac, deletes two models and prints its size at each step.
 ext="$HOME/Library/Application Support/org.videolan.vlc"; mkdir -p "$ext/lua/extensions" "$ext/whisper_subs"
 shot(){ screencapture -x a.png; sips -Z 1100 -s format jpeg -s formatOptions 45 a.png --out a.jpg >/dev/null; echo "PICTURE $1 $(base64 < a.jpg | tr -d '\n')"; }
-for which in old new; do
+for which in new; do
   if [ $which = old ]; then f=tests/old_panel.lua; else f=lua/extensions/whisper_subs.lua; fi
   cp $f "$ext/lua/extensions/whisper_subs.lua"
   printf 'enabled=0\nmodel=small\n' > "$ext/whisper_subs/settings.txt"; rm -f "$ext/whisper_subs/delete.txt"

@@ -4,7 +4,7 @@ permissions: { contents: read }
 jobs:
   panel:
     runs-on: ${{ matrix.os }}
-    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-14] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-15] } }
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -12,4 +12,5 @@ jobs:
           brew install --cask vlc
           sudo xattr -dr com.apple.quarantine /Applications/VLC.app
           defaults write org.videolan.vlc VLCFirstRun -date "2026-01-01 00:00:00 +0000"
+          defaults write org.videolan.vlc SUEnableAutomaticChecks -bool NO
           bash tests/panel.sh

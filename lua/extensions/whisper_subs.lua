@@ -95,7 +95,7 @@ local function list_files()
     files_dd:clear()
   else
     if files_dd then dlg:del_widget(files_dd) end
-    files_dd = dlg:add_dropdown(2, files_row, 1, 1)
+    files_dd = dlg:add_dropdown(1, files_row, 1, 1)
   end
   for i, m in ipairs(files) do
     files_dd:add_value(string.format("%s (%d MB)", m[1]:gsub("%-old$", ", old version"), math.floor(m[2] / 1000000 + 0.5)), i)
@@ -160,9 +160,9 @@ function activate()
   row = row + 1
   wait_box = dlg:add_check_box("Hold the video until its first subtitles are ready", s.wait ~= "0", 1, row, 2, 1)
   row = row + 1
-  dlg:add_label("Downloaded models:", 1, row, 1, 1)
-  files_dd, files_row = nil, row
+  dlg:add_label("Downloaded models:", 1, row, 2, 1)
   row = row + 1
+  files_dd, files_row = nil, row  -- on the left, as a Mac cuts long names off on the right
   dlg:add_button("Delete", delete_model, 2, row, 1, 1)
   row = row + 1
   status = dlg:add_label(s.enabled == "1" and "Subtitles are ON" or "Subtitles are OFF", 1, row, 2, 1)

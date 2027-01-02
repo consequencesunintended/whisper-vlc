@@ -169,10 +169,16 @@ jobs:
           if ($window) { $window.FindAll("Descendants", [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -Unique }
           if (!$asked) { throw "did not ask for a model" }
           Get-Content "$folder\speed.txt"
-          [Windows.Forms.SendKeys]::SendWait("{ENTER}"); Start-Sleep 5
+          [Windows.Forms.SendKeys]::SendWait("{ENTER}")
+          $model = "$env:LOCALAPPDATA\SubAhead\models\ggml-medium-q8_0.bin"
+          for ($i = 0; $i -lt 180 -and !(Test-Path $model); $i++) { Start-Sleep 1 }
+          "downloaded after $i s"; Get-Item $model | Format-List Name, Length
+          Start-Sleep 3
           [Windows.Forms.SendKeys]::SendWait("{ENTER}"); Start-Sleep 3
           Get-Content $settings
           if (!(Select-String "model=medium" $settings)) { throw "recommended model not used" }
+          if (Get-Process subahead-vlc* -ErrorAction SilentlyContinue) { throw "installer did not finish" }
+          Remove-Item $model # the rest of the test uses "small"
           & "$env:LOCALAPPDATA\Programs\SubAhead\subahead.exe" --use-model small | Out-Null
       - name: Install VLC and the extension (macOS)
         if: runner.os == 'macOS'
@@ -194,6 +200,10 @@ jobs:
           test -e "$HOME/$support/SubAhead/models/a-model"
           test ! -e "$HOME/$support/WhisperSubtitles"
           test ! -e "/$support/WhisperSubtitles"
+          # The model must arrive without opening VLC.
+          for i in $(seq 120); do ls "$HOME/$support/SubAhead/models"/*.bin 2>/dev/null && break; sleep 1; done
+          echo "after $i s"; cat "$HOME/Library/Application Support/org.videolan.vlc/whisper_subs/download.log"
+          ls "$HOME/$support/SubAhead/models"/*.bin
           ls -d /Applications/Uninstall*
           test ! -e "/Applications/Uninstall Whisper Subtitles.app"
 

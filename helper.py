@@ -222,12 +222,15 @@ class LoadStatus:
         """Whether data is still coming in."""
         return bool(self.best) and time.monotonic() - self.moved < 60
 
-    def text(self):
+    def progress(self):
         # Bytes received and bytes written are counted apart; show the leader.
-        done, total = max(((b.n, b.total or 0) for b in self.bars), default=(0, 0))
+        return max(((b.n, b.total or 0) for b in self.bars), default=(0, 0))
+
+    def text(self):
+        done, total = self.progress()
         if total < 20e6:  # nothing to download, or the big file has yet to start
             return f"Loading Whisper model '{self.name}'..."
-        if done > self.best:
+        if done != self.best:
             self.best, self.moved = done, time.monotonic()
         if done >= total:
             return f"Preparing Whisper model '{self.name}'..."
@@ -268,7 +271,7 @@ def move_models():
 
 def remove_leftovers():
     """Interrupted downloads cannot be resumed, only waste space."""
-    if loading and any(status.session is None for status in loading):
+    if any(status.session is None for status in loading) or installer_downloads():
         return  # one is still going on
     for f in STORE.glob(".cache/huggingface/download/*.incomplete"):
         try:
@@ -565,10 +568,59 @@ def on_disk(name):
     return (STORE / MODELS[name]).exists()
 
 
+def installer_downloads():
+    """Whether the program started by the Mac installer is still at it."""
+    taken = lock("download.lock")
+    if taken:
+        taken.close()
+    return not taken
+
+
+def download_after_install():
+    """The Mac installer leaves this running, so that the model is there, or on its way,
+    when the first video is played."""
+    keep = lock("download.lock")  # noqa: F841 - held until exit
+    settings = read_pairs("settings.txt")
+    name = settings.get("model")
+    if not keep or settings.get("enabled") != "1" or name not in MODELS or on_disk(name):
+        return
+    logging.basicConfig(filename=DIR / "download.log", filemode="w", level=logging.INFO, encoding="utf-8")
+    background = Background(get)
+    with LoadStatus(name) as status:
+        for _ in range(2):  # the second time from the plain servers
+            work = threading.Thread(target=background.fetch, args=(name, status))
+            work.start()
+            while work.is_alive():
+                done, total = status.progress()
+                (DIR / "download.txt").write_text(f"model={name}\ndone={done}\ntotal={total}\n")
+                work.join(1)
+            if on_disk(name):
+                break
+    (DIR / "download.txt").unlink(missing_ok=True)
+
+
 def download(name, bar):
-    from huggingface_hub import hf_hub_download
+    if on_disk(name):
+        return str(STORE / MODELS[name])
+    shown = None
+    while installer_downloads():
+        now = read_pairs("download.txt")
+        if now.get("model") == name:
+            shown = bar(unit="B") if shown is None else shown
+            shown.n, shown.total = int(now.get("done") or 0), int(now.get("total") or 0)
+        elif now:
+            break  # another model
+        time.sleep(1)
+    if on_disk(name):
+        return str(STORE / MODELS[name])
+    if shown is not None:
+        shown.n = shown.total = 0
     remove_leftovers()
-    # A fixed revision, so that this only goes online when the file is missing.
+    return get(name, bar)
+
+
+def get(name, bar):
+    from huggingface_hub import hf_hub_download
     return hf_hub_download(REPO, MODELS[name], revision=REVISION, local_dir=STORE, tqdm_class=bar)
 
 
@@ -579,7 +631,8 @@ def load_model(name, bar):
 class Background:
     """Downloads a model while another one goes on making subtitles."""
 
-    def __init__(self):
+    def __init__(self, how=download):
+        self.how = how
         self.thread, self.notices, self.failed = None, [], None
 
     def want(self, name, used):
@@ -587,13 +640,16 @@ class Background:
             return
         if self.failed is None:
             self.notices.append(f"Downloading Whisper model '{name}'. Until the next video, '{used}' is used.")
-        self.thread = threading.Thread(target=self.fetch, args=(name,), daemon=True)
+        self.thread = threading.Thread(target=self.run, args=(name,), daemon=True)
         self.thread.start()
 
-    def fetch(self, name):
+    def run(self, name):
+        with LoadStatus(name) as status:
+            self.fetch(name, status)
+
+    def fetch(self, name, status):
         try:
-            with LoadStatus(name) as status:
-                download(name, status.bar)
+            self.how(name, status.bar)
             self.failed = None
         except Exception as e:
             log.exception("could not download %s, trying again soon", name)
@@ -653,9 +709,9 @@ def transcribe(model, pcm, task, language):
     return best, cues
 
 
-def lock():
-    """Allow one helper at a time; the OS drops the lock if we crash."""
-    f = open(DIR / "lock", "a+")
+def lock(name):
+    """A file only one program can hold, or None; the OS drops the lock if we crash."""
+    f = open(DIR / name, "a+")
     try:
         if os.name == "nt":
             import msvcrt
@@ -665,7 +721,8 @@ def lock():
             import fcntl
             fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
-        sys.exit(0)
+        f.close()
+        return None
     return f
 
 
@@ -788,6 +845,8 @@ def main():
         if sys.argv[1] == "--use-model":  # chosen in the Windows installer
             return install.set_model(sys.argv[2])
         move_models()
+        if sys.argv[1] == "--download":
+            return download_after_install()
         if sys.argv[1] == "--delete-models":
             return delete_models(*MODELS, *(name + OLD for name in MODELS))
         install.packaged(sys.argv[1])
@@ -799,7 +858,9 @@ def main():
     if hasattr(signal, "pthread_sigmask"):
         # VLC starts us with signals blocked, which would make `kill` do nothing.
         signal.pthread_sigmask(signal.SIG_SETMASK, [])
-    keep = lock()  # noqa: F841 - held until exit
+    keep = lock("lock")  # held until exit: one helper at a time
+    if not keep:
+        return
     logging.basicConfig(filename=DIR / "helper.log", filemode="w", level=logging.INFO,
                         encoding="utf-8", format="%(asctime)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)

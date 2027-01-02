@@ -50,7 +50,11 @@ rm -rf "/Applications/Uninstall Whisper Subtitles.app"
 sudo -H -u "$user" "/Library/Application Support/SubAhead/subahead" --install
 status=$?
 # The folder of versions up to 1.9.0.
-if [ $status = 0 ]; then rm -rf "/Library/Application Support/WhisperSubtitles"; fi
+if [ $status = 0 ]; then
+  rm -rf "/Library/Application Support/WhisperSubtitles"
+  # Goes on after the installer has finished.
+  sudo -H -u "$user" nohup "/Library/Application Support/SubAhead/subahead" --download </dev/null >/dev/null 2>&1 &
+fi
 exit $status
 P
 chmod +x build/scripts/postinstall
@@ -93,7 +97,7 @@ cat > build/distribution.xml <<X
 </installer-gui-script>
 X
 mkdir -p build/resources
-echo "Restart VLC and play a video. Settings are in the menu VLC > Extensions > SubAhead. The first video downloads the Whisper model, which can take a few minutes. To remove it later, open Uninstall SubAhead for VLC in your Applications folder." > build/resources/done.txt
+echo "Restart VLC and play a video. Settings are in the menu VLC > Extensions > SubAhead. If this Mac does not have the Whisper model yet, it is being downloaded now, which can take a few minutes. You can close this window. To remove it later, open Uninstall SubAhead for VLC in your Applications folder." > build/resources/done.txt
 pkg="dist/subahead-vlc-$version-macOS-$label.pkg"
 productbuild --distribution build/distribution.xml --package-path build --resources build/resources \
   ${sign_pkg[@]+"${sign_pkg[@]}"} "$pkg"

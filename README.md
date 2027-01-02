@@ -37,9 +37,11 @@ On Linux, if opening the file does not offer to install it, run
 system's own VLC, which it adds if needed, not the Snap or Flatpak one. Other people on
 the same computer can add it to their VLC with the command `subahead-vlc`.
 
-Then open VLC and play something. The first time, Whisper downloads its model (about
-260 MB for `small`, 80 MB for `base`), showing its progress on the video; after
-that it works offline. If you close VLC meanwhile, the download finishes in the background.
+Whisper needs a model (about 260 MB for `small`, 80 MB for `base`). The Windows installer
+asks which one you want and downloads it. The Mac one starts the download as it finishes.
+On Linux, the first video does. Anything still missing when you play a video is
+downloaded then, showing its progress on the video. After that it works offline. If you
+close VLC meanwhile, the download finishes in the background.
 
 Up to version 1.8.1 this was called Whisper Subtitles. Newer versions install over it, and
 keep your settings (except on Linux) and models.
@@ -131,7 +133,7 @@ specifically requested by the user or the person installing or operating it.
 - Your videos, their audio and the subtitles stay on your computer.
 - The sound is read from the video file itself. The microphone is not used.
 - The one thing it goes online for is the Whisper model you choose, downloaded from
-  [Hugging Face](https://huggingface.co/privacy) the first time it is needed. Like any
+  [Hugging Face](https://huggingface.co/privacy) when you install or first need it. Like any
   download, that shows them your IP address.
 - How fast your computer is stays on it too.
 - Usage reports built into the download library are turned off.

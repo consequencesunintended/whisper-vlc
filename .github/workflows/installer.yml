@@ -215,7 +215,7 @@ jobs:
           sudo apt-get install -y -q ./old.deb | tail -3
           sed -i 's/lookahead=5/lookahead=6/' ~/.local/share/vlc/whisper_subs/settings.txt
           mkdir -p ~/.cache/whisper-subtitles && touch ~/.cache/whisper-subtitles/a-model
-          sudo apt-get install -y -q xvfb mesa-vulkan-drivers ./dist/subahead-vlc-*-Linux-x64.deb | tail -25
+          sudo apt-get install -y -q xvfb xdotool mesa-vulkan-drivers ./dist/subahead-vlc-*-Linux-x64.deb | tail -25
           grep -x /usr/lib/subahead-vlc/subahead ~/.local/share/vlc/whisper_subs/command.txt
           grep lookahead=6 ~/.local/share/vlc/whisper_subs/settings.txt
           test -e ~/.cache/subahead/a-model

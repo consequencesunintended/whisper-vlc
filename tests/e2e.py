@@ -48,6 +48,21 @@ class MacApp:
         time.sleep(2)
 
 
+def press_y(vlc):
+    """Presses the shortcut as a person would. Returns what the settings say after that."""
+    if sys.platform == "darwin":
+        command = ["osascript", "-e", 'tell application "VLC" to activate', "-e", "delay 1",
+                   "-e", 'tell application "System Events" to keystroke "y"']
+    elif sys.platform == "win32":
+        command = ["powershell", "-Command", f"$s = New-Object -ComObject WScript.Shell; $s.AppActivate({vlc.pid}); Start-Sleep 1; $s.SendKeys('y')"]
+    else:
+        command = ["xdotool", "search", "--onlyvisible", "--name", "VLC media player", "windowfocus", "--sync", "key", "y"]
+    done = subprocess.run(command, capture_output=True, text=True, timeout=60)
+    print("pressed Y:", done.returncode, done.stdout.strip(), done.stderr.strip())
+    time.sleep(2)
+    return "enabled=" + ("1" if "enabled=1" in read("settings.txt") else "0")
+
+
 def attempt(name, extra, limit, as_app=False):
     """Play the clip on repeat until its translation turns up."""
     for f in ("cues.txt", "state.txt"):
@@ -67,7 +82,12 @@ def attempt(name, extra, limit, as_app=False):
     for i in range(6 if ok else 1):
         time.sleep(3)
         screenshot(f"{name}-{i}.png")
-    print(f"===== {name}: {'ok' if ok else 'NO TRANSLATION'}, VLC exit code {vlc.poll()}")
+    if ok:
+        presses = [press_y(vlc), press_y(vlc)]
+        screenshot(f"{name}-key.png")
+        print("the shortcut:", presses)
+        ok = presses == ["enabled=0", "enabled=1"]
+    print(f"===== {name}: {'ok' if ok else 'FAILED'}, VLC exit code {vlc.poll()}")
     vlc.kill()
     log = logfile.read_text("utf-8", "replace").splitlines()
     ours = [x for x in log if "whisper" in x.lower()]

@@ -206,8 +206,42 @@ local function show_title(on)
   title = on
 end
 
+-- Y turns the captions on and off. VLC keeps the last key pressed, which we clear to
+-- notice the next one. On a Mac it only does so for keys that have a task, hence one
+-- that does nothing without a 10th bookmark, until VLC closes.
+local KEY, held = string.byte("y"), -10
+if vlc.config.homedir():match("^/Users/") then
+  pcall(function()
+    if (vlc.config.get("key-play-bookmark10") or "") == "" then vlc.config.set("key-play-bookmark10", "y") end
+  end)
+end
+
+local function pressed()
+  local ok, key = pcall(vlc.var.get, vlc.object.libvlc(), "key-pressed")
+  if not ok or key ~= KEY then return false end
+  vlc.var.set(vlc.object.libvlc(), "key-pressed", 0)
+  local fresh = tick - held > 4  -- rather than held down
+  held = tick
+  return fresh
+end
+
+local function switch()
+  local text = read_all("settings.txt")
+  local f = text and open(DIR .. "settings.txt", "w")
+  if not f then return end
+  local on = settings.enabled ~= "1"
+  f:write((text:gsub("enabled=%d", "enabled=" .. (on and "1" or "0"), 1)))
+  f:close()
+  settings.enabled = on and "1" or "0"
+  new_session(last_time)
+  if vlc.object.vout() then
+    vlc.osd.message(on and "Live subtitles on" or "Live subtitles off", vlc.osd.channel_register(), "top", 2000000)
+  end
+end
+
 local function step()
   tick = tick + 1
+  if pressed() and vlc.object.input() then switch() end
   if settings.enabled == "1" then show_title(false)
   elseif title ~= nil then show_title(vlc.config.get("video-title-show") and true or false) end
   if tick % 5 == 0 then

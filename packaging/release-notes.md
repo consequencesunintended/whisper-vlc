@@ -13,7 +13,7 @@ Close VLC, open the file, then start VLC and play a video. The installer also do
 The Mac installers are signed and checked by Apple. The Windows one is not signed yet, so expect a warning:
 - Windows: **More info**, then **Run anyway**.
 
-To change settings or turn the subtitles off: **View > SubAhead** on Windows and Linux, **VLC > Extensions > SubAhead** on a Mac.
+To turn the subtitles on or off, press **Y** while a video plays. To change settings: **View > SubAhead** on Windows and Linux, **VLC > Extensions > SubAhead** on a Mac.
 
 [Code signing policy](https://github.com/touchthemirror/subahead-vlc#code-signing-policy) · [Third-party licenses and source code](https://github.com/touchthemirror/subahead-vlc/blob/main/THIRD_PARTY_LICENSES.md)
 

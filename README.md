@@ -57,6 +57,8 @@ keep your settings (except on Linux) and models.
 
 **View > SubAhead** (macOS: **VLC > Extensions**):
 
+While a video plays, the **Y** key turns the subtitles on and off.
+
 - **Model**: `tiny`, `base`, `small` (default), `medium`, `large-v3`. Bigger is
   more accurate and slower. It runs on your graphics card if that works well (NVIDIA, AMD
   or Intel on Windows and Linux, Apple silicon on a Mac), and otherwise on the processor.

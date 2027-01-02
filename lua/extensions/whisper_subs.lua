@@ -150,6 +150,7 @@ function activate()
   status = dlg:add_label(s.enabled == "1" and "Subtitles are ON" or "Subtitles are OFF", 1, 9, 2, 1)
   dlg:add_button("Turn on / apply", turn_on, 1, 10, 1, 1)
   dlg:add_button("Turn off", turn_off, 2, 10, 1, 1)
+  dlg:add_label("While watching, the Y key turns them on and off.", 1, 11, 2, 1)
   confirmed, files_row, gone = nil, {}, {}
   local problem = list_files()
   if problem ~= "" then status:set_text("Not deleted: " .. problem) end

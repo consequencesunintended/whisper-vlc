@@ -292,6 +292,9 @@ local function step()
   draw(text or message or (hold and hold ~= "wanted" and "Preparing subtitles..." or nil))
 end
 
+-- Left by the VLC before this one, see the end.
+if (read_all("state.txt") or ""):find("^closed") then open(DIR .. "state.txt", "w"):close() end
+
 while not (vlc.misc.should_die and vlc.misc.should_die()) do
   local ok, err = pcall(step)
   if not ok then vlc.msg.warn("whisper_subs: " .. tostring(err)) end
@@ -301,4 +304,11 @@ while not (vlc.misc.should_die and vlc.misc.should_die()) do
     vlc.msg.dbg("whisper_subs loop ended (" .. tostring(why) .. ")")
     break
   end
+end
+
+-- VLC is closing, so that the helper can free the memory right away.
+local f = open(DIR .. "state.txt", "w")
+if f then
+  f:write("closed=1\n")
+  f:close()
 end

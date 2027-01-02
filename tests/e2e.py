@@ -63,6 +63,39 @@ def press_y(vlc):
     return "enabled=" + ("1" if "enabled=1" in read("settings.txt") else "0")
 
 
+def engine_running():
+    command = ["tasklist"] if sys.platform == "win32" else ["ps", "-A", "-o", "comm="]
+    return "whisper-engine" in subprocess.run(command, capture_output=True, text=True).stdout
+
+
+def end_engine(vlc):
+    """Ends the engine as from the task manager. It must come back."""
+    starts = read("helper.log").count(" using ")
+    subprocess.run(["taskkill", "/f", "/im", "whisper-engine.exe"] if sys.platform == "win32" else ["pkill", "-9", "whisper-engine"])
+    for _ in range(60):
+        time.sleep(1)
+        if read("helper.log").count(" using ") > starts:
+            return True
+    return False
+
+
+def close_vlc(vlc):
+    """Closes VLC as a person would. The memory must be free soon after."""
+    if sys.platform == "darwin":
+        subprocess.run(["osascript", "-e", 'tell application "VLC" to quit'], timeout=60)
+    elif sys.platform == "win32":
+        subprocess.run(["taskkill", "/pid", str(vlc.pid)])
+    else:
+        subprocess.run(["xdotool", "search", "--onlyvisible", "--name", "VLC media player", "windowfocus", "--sync", "key", "ctrl+q"])
+    for second in range(30):
+        time.sleep(1)
+        if vlc.poll() is not None and not engine_running():
+            print(f"everything ended after {second + 1} s")
+            return True
+    print("VLC:", vlc.poll(), "engine running:", engine_running())
+    return False
+
+
 def attempt(name, extra, limit, as_app=False):
     """Play the clip on repeat until its translation turns up."""
     for f in ("cues.txt", "state.txt"):
@@ -86,7 +119,9 @@ def attempt(name, extra, limit, as_app=False):
         presses = [press_y(vlc), press_y(vlc)]
         screenshot(f"{name}-key.png")
         print("the shortcut:", presses)
-        ok = presses == ["enabled=0", "enabled=1"]
+        again, closed = end_engine(vlc), close_vlc(vlc)
+        print("engine came back:", again, "- closed:", closed)
+        ok = presses == ["enabled=0", "enabled=1"] and again and closed
     print(f"===== {name}: {'ok' if ok else 'FAILED'}, VLC exit code {vlc.poll()}")
     vlc.kill()
     log = logfile.read_text("utf-8", "replace").splitlines()

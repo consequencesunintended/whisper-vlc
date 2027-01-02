@@ -106,7 +106,7 @@ VLC extensions cannot read audio or run on a timer, so there are three parts:
 - `lua/intf/whisper_subs_loop.lua`: runs inside VLC, reports the playback position
   and draws the subtitles. The installer enables it in VLC's settings file.
 - `helper.py`: decodes the audio ahead and has it translated. VLC starts it, and it
-  exits about a minute after VLC closes.
+  exits when VLC closes.
 - `engine/`: runs Whisper, with [whisper.cpp](https://github.com/ggml-org/whisper.cpp).
   A separate program, so that the helper can go on with the processor if a graphics
   driver fails.

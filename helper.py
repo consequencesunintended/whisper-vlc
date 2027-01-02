@@ -53,7 +53,7 @@ MODELS = {"tiny": "ggml-tiny-q8_0.bin", "base": "ggml-base-q8_0.bin", "small": "
           "medium": "ggml-medium-q8_0.bin", "large-v3": "ggml-large-v3-q5_0.bin"}
 MEGABYTES = {"small": 264, "medium": 823, "large-v3": 1081}  # those the Windows installer offers
 OLD = "-old"  # marks models of version 1.6 and before, which used another engine
-IDLE_EXIT = 60  # seconds without a VLC update (pausing still updates)
+IDLE_EXIT = 60  # seconds without a VLC update (pausing still updates), if it does not say that it closes
 log = logging.getLogger("whisper_subs")
 
 
@@ -378,6 +378,15 @@ class EngineError(Exception):
     pass
 
 
+engines = []  # those running
+
+
+def leave():
+    for engine in list(engines):
+        engine.process.kill()  # holds a lot of memory
+    os._exit(0)
+
+
 class Engine:
     """One run of the program in engine/, which says at its top what to send it."""
 
@@ -388,6 +397,7 @@ class Engine:
             self.process = subprocess.Popen(
                 [ENGINE_PROGRAM, "run", model, ENGINE / "vad.bin", str(THREADS), str(device)],
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=errors, **ENGINE_OPTIONS)
+        engines.append(self)
         self.lines = queue.Queue()
         threading.Thread(target=self.listen, args=(self.process.stdout,), daemon=True).start()
         self.answer("ready", 180)
@@ -424,6 +434,8 @@ class Engine:
     def close(self):
         self.process.kill()
         self.process.wait()
+        if self in engines:
+            engines.remove(self)
 
 
 ENGINE_PROGRAM = ENGINE / ("whisper-engine.exe" if os.name == "nt" else "whisper-engine")
@@ -448,6 +460,7 @@ class Whisper:
     def __init__(self, model):
         self.model = model
         self.engine = None
+        self.failed = None  # when the engine last stopped by itself
         (DIR / "engine.log").write_text("")
         self.start(self.graphics() + [-1])
 
@@ -507,8 +520,11 @@ class Whisper:
         try:
             return self.engine.ask(language, task, self.context, pcm)
         except EngineError as e:
-            log.warning("the engine failed, going on with the processor: %s", e)
-            self.start([-1])
+            # Once can be bad luck, or somebody who ended it. Twice is a bad driver.
+            again = self.failed is None or time.monotonic() - self.failed > 600
+            self.failed = time.monotonic()
+            log.warning("the engine failed, starting it again%s: %s", "" if again else " on the processor", e)
+            self.start((self.graphics() if again else []) + [-1])
             return self.engine.ask(language, task, self.context, pcm)
 
     def close(self):
@@ -728,21 +744,23 @@ def lock(name):
 
 def heartbeat():
     """Runs in a thread so that long model downloads do not look like a crash."""
-    beat, changed, n = None, time.monotonic(), 0
+    beat, changed, n, closed = None, time.monotonic(), 0, 0
     listed = None  # the model that was loaded when the list was last written
     me = Path(sys.executable if FROZEN else __file__)
     version = me.stat().st_mtime_ns
     while True:
         if not me.exists() or me.stat().st_mtime_ns != version:
             log.info("updated or uninstalled, exiting")
-            os._exit(0)
+            leave()
         s = read_state()
         if s and s["beat"] != beat:
             beat, changed = s["beat"], time.monotonic()
         # Closing VLC halfway through a download would waste it: finish first.
-        if time.monotonic() - changed > IDLE_EXIT and not any(status.downloading() for status in list(loading)):
+        # Twice in a row, as another VLC may still be running and overwrite it.
+        closed = closed + 1 if "closed" in read_pairs("state.txt") else 0
+        if (closed > 1 or time.monotonic() - changed > IDLE_EXIT) and not any(status.downloading() for status in list(loading)):
             log.info("VLC is gone, exiting")
-            os._exit(0)
+            leave()
         n += 1
         try:
             (DIR / "alive.txt").write_text(f"{os.getpid()}-{n}")

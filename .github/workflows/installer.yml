@@ -245,8 +245,9 @@ jobs:
           function Big { (Get-ChildItem $store -Recurse -File -ErrorAction SilentlyContinue | Where-Object Length -gt 20MB | Measure-Object).Count }
           if ((Big) -eq 0) { throw "no model to delete" }
           Get-Content "$env:APPDATA\vlc\whisper_subs\models.txt"
-          # The helper is still running, so ask the way the settings panel does.
+          # Ask the way the settings panel does. VLC then starts the helper.
           Set-Content "$env:APPDATA\vlc\whisper_subs\delete.txt" "small"
+          Start-Process "$env:LOCALAPPDATA\Programs\SubAhead\subahead.exe"
           Start-Sleep 8
           Get-Content "$env:APPDATA\vlc\whisper_subs\models.txt"
           if ((Big) -ne 0) { throw "model not deleted" }
